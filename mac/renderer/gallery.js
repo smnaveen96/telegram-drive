@@ -57,7 +57,7 @@ export function criarGaleria({ $, ver, chamar, fmt, plural, abrirPagina, desliza
     const arquivos = itens.filter((i) => i.tipo !== 'pasta'), pastas = itens.filter((i) => i.tipo === 'pasta');
     const conta = (t) => (t === 'tudo' ? arquivos.length : arquivos.filter((i) => i.tipo === t).length);
     if (tipo !== 'tudo' && !conta(tipo)) tipo = 'tudo';
-    ver('btEnviarAqui', !importada());   // imported chats only
+    ver('btEnviarAqui', !importada()); ver('btNovaAqui', !importada());   // imported chats only
     $('pastaNome').textContent = caminho.split('/').pop(); $('pastaNome').title = caminho.slice(1);
     $('pastaInfo').textContent = [pastas.length && plural(pastas.length, 'folder'), arquivos.length && `${plural(arquivos.length, 'item')}, ${fmt(arquivos.reduce((n, i) => n + i.bytes, 0))}`].filter(Boolean).join(', ') || 'Empty';
     // a choice between kinds only when there is more than one kind
@@ -258,6 +258,7 @@ export function criarGaleria({ $, ver, chamar, fmt, plural, abrirPagina, desliza
       montada() && ['finder', 'Open in Finder', () => chamar(null, 'abrirPasta', caminho)],
     ], x, y);
   }
+  $('btNovaAqui').onclick = () => novaPasta();
   $('btSelecionar').onclick = () => { if (varios()) largar(); else { modo = true; mostrarSel(); } };
   $('btPastaMais').onclick = () => { const q = $('btPastaMais').getBoundingClientRect(); menuDaqui(q.right, q.bottom + 6); };
   $('selTudo').onclick = selTudo;
@@ -265,7 +266,7 @@ export function criarGaleria({ $, ver, chamar, fmt, plural, abrirPagina, desliza
   $('selMover').onclick = () => mover(escolhidos(), $('selMover'));
   $('selCopiar').onclick = () => mover(escolhidos(), $('selCopiar'), true);
   $('selApagar').onclick = () => apagar(escolhidos(), $('selApagar'));
-  const vazio = (e) => !!caminho && !e.target.closest('button, select, input, a, .volume, .ferramentas');
+  const vazio = (e) => !!caminho && !e.target.closest('button, select, input, a, .ferramentas');
   $('scroll').addEventListener('contextmenu', (e) => { if (vazio(e)) { e.preventDefault(); menuDaqui(e.clientX, e.clientY); } });
   // a frame drawn on empty space takes everything it touches; a plain click there lets go of the selection
   $('scroll').addEventListener('pointerdown', (e) => {

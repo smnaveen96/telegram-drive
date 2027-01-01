@@ -85,13 +85,20 @@ const CLICKS = `(async () => {
     document.querySelector('.tile-box').dispatchEvent(new MouseEvent('contextmenu', { clientX: 400, clientY: 300, bubbles: true })); document.querySelector('#menuPasta [data-acao=rename]').click(); await w();
     ok('starts from the current name', $('pergEntrada').value === 'Camera'); $('pergEntrada').value = 'Phone camera'; await responde(true); }, 'renomearPasta', (a) => a[0] === '/Camera' && a[1] === 'Phone camera');
   api.__setResposta('sincronizarPastas', { ok: true, data: { novos: 3, arquivos: 3 } });
+  {
+    const puxa = async (alvo) => { api.__limparChamadas(); const p = (t, x, el) => el.dispatchEvent(new PointerEvent(t, { bubbles: true, button: 0, screenX: x, screenY: x })); p('pointerdown', 100, alvo); p('pointermove', 102, window); p('pointermove', 120, window); p('pointermove', 140, window); p('pointerup', 140, window); await w(60); return api.__chamadas().filter((c) => c.canal === 'moverJanela').map((c) => c.args[0]); };
+    const r = await puxa($('telaUnidade')); ok('empty space moves the window', r.length === 2 && r[0] === true && r[1] === false);
+    ok('the sidebar moves it', (await puxa($('sidebar'))).length === 2); ok('the top moves it', (await puxa($('topo'))).length === 2); ok('a menu button in the sidebar does not', (await puxa(document.querySelector('.nav'))).length === 0);
+    ok('a button does not', (await puxa($('btNovaPasta'))).length === 0); ok('a folder does not', (await puxa(document.querySelector('.tile'))).length === 0);
+    await pede('Check for Updates in the top menu', () => api.__pedeAtualizacao(), 'verificarAtualizacao', (a) => a[0] === true); document.querySelectorAll('dialog[open]').forEach((d) => d.close());
+  }
   await pede('sync now', () => $('btSincPastas').click(), 'sincronizarPastas'); await w(); ok('says what arrived', $('toast').textContent === '3 new files added.');
   M.render({ ...S, user: { name: 'Asha Rao', foto: 'data:image/gif;base64,R0lGODlhAQABAAAAACH5BAEKAAEALAAAAAABAAEAAAICTAEAOw==' } }); ok('real photo', !!$('avatar').querySelector('img')); M.render(S); ok('letter without a photo', $('avatar').textContent === 'A');
   const larg = () => document.querySelector('#menu .pill').getBoundingClientRect().width - document.querySelector('.nav').getBoundingClientRect().width;
   await arrasta(266); ok('highlight follows a wider sidebar: ' + larg(), Math.abs(larg()) < 1); ok('drag makes the sidebar wider: ' + lado().width, lado().width === 260);
   await arrasta(900); ok('sidebar has a widest size', lado().width === 340);
   await arrasta(150); ok('sidebar has a narrowest size', lado().width === 160);
-  await arrasta(40, false); ok('resize pointer goes away as soon as it hides', livre()); ok('dragging far left hides it', document.body.classList.contains('sidebar-hidden') && $('sidebar').inert);
+  await arrasta(40, false); pt('pointerup', 40, 0); await w(); ok('resize pointer goes away when let go', livre()); ok('dragging far left hides it', document.body.classList.contains('sidebar-hidden') && $('sidebar').inert);
   ok('choice is remembered', JSON.parse(localStorage.getItem('lateral')).aberta === false);
   $('btSidebar').click(); await w(500); ok('button shows it again', lado().left === 6 && !$('sidebar').inert);
   dispatchEvent(new KeyboardEvent('keydown', { key: 's', metaKey: true, ctrlKey: true })); await w(); ok('shortcut hides it', document.body.classList.contains('sidebar-hidden')); $('btSidebar').click();

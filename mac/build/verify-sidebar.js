@@ -13,12 +13,13 @@ app.whenReady().then(async () => {
   protocol.handle('drive', () => new Response(`<svg xmlns="http://www.w3.org/2000/svg" width="300" height="300"><rect width="300" height="300" fill="hsl(${(k += 37) % 360} 55% 55%)"/><circle cx="150" cy="150" r="80" fill="#fff8"/></svg>`, { headers: { 'content-type': 'image/svg+xml', 'access-control-allow-origin': '*' } }));
   const itens = [...Array(4)].map((_, i) => ({ path: `/P/F${i}`, nome: `F${i}`, tipo: 'pasta', data: 0, dentro: 2 }));
   for (let i = 0; i < 300; i++) itens.push(i % 9 === 4 ? { path: `/P/${i}.pdf`, nome: `${i}.pdf`, tipo: 'arquivo', data: 17e11 - i * 2e8, bytes: 5, v: '1' } : { path: `/P/${i}.jpg`, nome: `${i}.jpg`, tipo: i % 7 ? 'foto' : 'video', data: 17e11 - i * 2e8, bytes: 5, v: '1' });
-  const w = new BrowserWindow({ show: false, width: 940, height: 660, webPreferences: { preload: path.join(__dirname, 'stub-preload.js'), contextIsolation: true, backgroundThrottling: false } });
+  const w = new BrowserWindow({ show: false, width: 940, height: 660, webPreferences: { preload: path.join(__dirname, 'stub-preload.js'), contextIsolation: true, backgroundThrottling: false, offscreen: true } });
+  w.webContents.setFrameRate(60);
   const js = (c) => w.webContents.executeJavaScript(c, true);
   const shot = async (n) => { if (saida) { w.webContents.invalidate(); await z(60); fs.writeFileSync(path.join(saida, `sidebar-${n}.png`), (await w.webContents.capturePage()).toPNG()); } };
   // positions of everything on screen at the start, for each frame until all is still
   const seguir = (acao) => js(`new Promise((fim) => {
-    const els = [...document.querySelectorAll('.capa, .itens .tile, #pastas .tile, #folders .tile, .folders .tile, .lista .row, #tipos, #vista, .volume-actions')].filter((e, i, l) => l.indexOf(e) === i && e.offsetParent && !e.closest('.lista .capa')).filter((e) => { const r = e.getBoundingClientRect(); return r.bottom > 60 && r.top < innerHeight; });
+    const els = [...document.querySelectorAll('.capa, .itens .tile, #pastas .tile, #folders .tile, .folders .tile, .lista .row, #tipos, #vista, .volume-actions')].filter((e, i, l) => l.indexOf(e) === i && e.offsetParent && !e.closest('.lista .capa')).filter((e) => { const r = e.getBoundingClientRect(); return r.bottom > 0 && r.top < innerHeight; });
     const pos = () => els.map((e) => { const r = e.getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2, r.width]; });
     const fr = [pos()], t = [performance.now()]; const t0 = t[0]; const lt = []; const ob = new PerformanceObserver((l) => l.getEntries().forEach((e) => lt.push(Math.round(e.duration)))); ob.observe({ entryTypes: ['longtask'] }); ${acao}; const custo = Math.round(performance.now() - t0);
     const passo = () => { fr.push(pos()); t.push(performance.now()); t.at(-1) - t0 < 900 ? requestAnimationFrame(passo) : acabar(); }; requestAnimationFrame(passo);
@@ -36,7 +37,7 @@ app.whenReady().then(async () => {
       await js(`document.querySelector('.folders .tile').dispatchEvent(new MouseEvent('dblclick', { bubbles: true })); 0`); await z(1200);
       julgar(`${largura} pictures, hide`, await seguir(CL)); if (largura === 940) await shot('hidden'); julgar(`${largura} pictures, show`, await seguir(CL)); if (largura === 940) await shot('shown');
       await js(`document.getElementById('scroll').scrollTop = 1500; 0`); await z(500);
-      const topo = `(() => { const e = [...document.querySelectorAll('.capa')].find((c) => c.getBoundingClientRect().top > 66); return e.parentNode.title; })()`; const antes = await js(topo);
+      const topo = `(() => { const e = [...document.querySelectorAll('.capa')].find((c) => c.getBoundingClientRect().top > 60); return e.parentNode.title; })()`; const antes = await js(topo);
       julgar(`${largura} scrolled, hide`, await seguir(CL)); ok('same picture stays at the top', antes === await js(topo)); julgar(`${largura} scrolled, show`, await seguir(CL)); ok('and again', antes === await js(topo));
       await js(`${CL}; 0`); await z(110); const meio = await seguir(CL); ok(`${largura} pressed again halfway: ${JSON.stringify(meio)}`, meio.salto <= 60 && !meio.linhas); await z(300);
       ok('nothing left over', await js(`document.getAnimations().filter((a) => a.animationName !== 'pontos').length === 0 && getComputedStyle(document.getElementById('inicio')).display === 'none' && !document.body.classList.contains('salto') && Math.round(document.getElementById('sidebar').getBoundingClientRect().left) === 6`));

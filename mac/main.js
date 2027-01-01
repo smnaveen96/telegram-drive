@@ -1,5 +1,5 @@
 'use strict';
-const { app, BrowserWindow, ipcMain, Tray, Menu, shell, safeStorage, nativeImage, net, dialog, Notification, protocol, powerSaveBlocker } = require('electron');
+const { app, BrowserWindow, ipcMain, Tray, Menu, shell, safeStorage, nativeImage, net, dialog, Notification, protocol, powerSaveBlocker, screen, systemPreferences } = require('electron');
 const path = require('path');
 const fs = require('fs');
 const crypto = require('crypto');
@@ -175,6 +175,8 @@ function createWindow() {
     } catch (e) { registrar(`No trackpad swipe: ${e.message}`); }
   }
   win.on('focus', () => engine && engine.olharPastas());
+  const cheia = () => send('telaCheia', win.isFullScreen());   // macOS hides the window buttons there
+  win.on('enter-full-screen', cheia); win.on('leave-full-screen', cheia); win.webContents.on('did-finish-load', cheia);
   win.on('close', (e) => {
     if (quitting) return;
     e.preventDefault();
@@ -204,6 +206,42 @@ function abrirNaUnidade(caminho) {
   });
 }
 
+// Dragging an empty place in the page moves the window. The page only says when: the mouse is read here, because
+// the page works out its position from the window, which is moving.
+let pegou = null;
+ipcMain.on('moverJanela', (_e, comeco) => {
+  if (!win || win.isDestroyed() || win.isFullScreen()) { pegou = null; return; }
+  const m = screen.getCursorScreenPoint();
+  if (comeco) { const [x, y] = win.getPosition(); pegou = { x: x - m.x, y: y - m.y }; } else if (pegou) win.setPosition(Math.round(pegou.x + m.x), Math.round(pegou.y + m.y));
+});
+
+// A double click at the top does what System Settings says it does for every window.
+ipcMain.on('duploNoTopo', () => {
+  if (!win || win.isDestroyed() || win.isFullScreen()) return;
+  const faz = mac ? systemPreferences.getUserDefault('AppleActionOnDoubleClick', 'string') : '';
+  if (faz === 'None') return;
+  if (faz === 'Minimize') win.minimize(); else if (win.isMaximized()) win.unmaximize(); else win.maximize();
+});
+
+function pedirAtualizacao() { if (!win || win.isDestroyed()) return; win.show(); win.focus(); send('pedirAtualizacao'); }
+
+/** The menu at the top of the screen. The name is written out: app.name is the lower-case one the saved login belongs to. */
+function criarMenu() {
+  if (!mac) return;
+  const nome = 'Tele2Drive';
+  app.setAboutPanelOptions({ applicationName: nome, applicationVersion: app.getVersion(), version: '' });
+  Menu.setApplicationMenu(Menu.buildFromTemplate([
+    { label: nome, submenu: [
+      { role: 'about', label: `About ${nome}` },
+      { label: 'Check for Updates…', click: pedirAtualizacao },
+      { type: 'separator' }, { role: 'services' },
+      { type: 'separator' }, { role: 'hide', label: `Hide ${nome}` }, { role: 'hideOthers' }, { role: 'unhide' },
+      { type: 'separator' }, { role: 'quit', label: `Quit ${nome}` },
+    ] },
+    { role: 'fileMenu' }, { role: 'editMenu' }, { role: 'viewMenu' }, { role: 'windowMenu' },
+  ]));
+}
+
 function updateTray(state) {
   if (!tray) return;
   const m = state && state.mounted;
@@ -213,6 +251,7 @@ function updateTray(state) {
     m ? { label: mac ? 'Open drive in Finder' : pasta ? 'Open Tele2Drive folder' : `Open drive ${m.letter}:`, click: () => abrirNaUnidade(pasta ? (m.path || m.letter) : `${m.letter}:\\`).catch((e) => engine.log('Could not open the drive:', e.message)) } : { label: mac ? 'Connect drive' : 'Mount drive', enabled: state && state.status === 'conectado', click: () => doMount().catch(() => {}) },
     m ? { label: mac ? 'Disconnect drive' : 'Unmount', click: () => engine.unmount() } : { type: 'separator' },
     { type: 'separator' },
+    { label: 'Check for Updates…', click: pedirAtualizacao },
     { label: 'Quit', click: () => quitApp() },
   ]));
 }
@@ -317,6 +356,7 @@ app.whenReady().then(async () => {
   protocol.handle('drive', (r) => galeria.atender(r));
   // depois de qualquer login (QR, telefone ou reconexão) monta a unidade sozinho
   engine.onLoggedIn = () => { if (config.autoMount !== false) autoMount(); };
+  criarMenu();
   createWindow();
   const trayIcon = pasta ? nativeImage.createFromPath(path.join(__dirname, 'assets', 'tray.png')) : nativeImage.createFromPath(iconPath);
   if (mac) trayIcon.setTemplateImage(true); // one colour, follows the menu bar

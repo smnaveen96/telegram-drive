@@ -40,7 +40,31 @@
 <div class="resizer" id="resizer" role="separator" aria-orientation="vertical" aria-label="Sidebar width" tabindex="0"></div>
 
 <main>
-  <div class="dragbar"><span class="bar-title" id="tituloBarra" aria-hidden="true"></span></div>
+  <!-- One bar for every page, level with the window buttons -->
+  <header class="topo" id="topo">
+    <div class="volume oculto" id="topoUnidade" data-de="telaUnidade">
+      <div class="volume-text">
+        <h1 id="discoTitulo">Tele2Drive</h1>
+        <p><span class="dot" id="discoPonto"></span><span id="discoSub">Not connected</span></p>
+      </div>
+      <div class="volume-actions">
+        <button class="btn round" id="btSincPastas" title="Sync now" aria-label="Sync now"><span class="sym s-sync" aria-hidden="true"></span></button>
+        <button class="btn round oculto" id="btDesmontar" title="Disconnect the drive" aria-label="Disconnect"><span class="sym s-eject" aria-hidden="true"></span></button>
+        <button class="btn round oculto" id="btAbrir" title="Open in Finder" aria-label="Open in Finder"><span class="sym s-finder" aria-hidden="true"></span></button>
+        <button class="btn" id="btMontar">Connect</button>
+        <button class="btn primary" id="btEnviar" title="Upload" aria-label="Upload"><span class="sym s-upload" aria-hidden="true"></span><span class="rotulo">Upload</span></button>
+      </div>
+    </div>
+    <div class="volume oculto" id="topoPasta" data-de="telaPasta">
+      <button class="btn round casa" title="Home (⇧⌘H)" aria-label="Home"><span class="sym s-home" aria-hidden="true"></span></button>
+      <button class="btn round" id="btVoltar" title="Back" aria-label="Back"><span class="sym s-back" aria-hidden="true"></span></button>
+      <button class="btn round" id="btAvancar" title="Forward" aria-label="Forward"><span class="sym s-next" aria-hidden="true"></span></button>
+      <div class="volume-text"><nav id="trilho" aria-label="Folder path"></nav><h1 id="pastaNome"></h1><p id="pastaInfo"></p></div>
+      <div class="volume-actions"><button class="btn round" id="btSincAqui" title="Sync now" aria-label="Sync now"><span class="sym s-sync" aria-hidden="true"></span></button><button class="btn round" id="btNovaAqui" title="New folder (⇧⌘N)" aria-label="New folder"><span class="sym s-newfolder" aria-hidden="true"></span></button><button class="btn" id="btSelecionar">Select</button><button class="btn round" id="btPastaMais" title="More" aria-label="More for this folder"><span class="sym s-more" aria-hidden="true"></span></button><button class="btn primary" id="btEnviarAqui" title="Upload" aria-label="Upload"><span class="sym s-upload" aria-hidden="true"></span><span class="rotulo">Upload</span></button></div>
+    </div>
+    <div class="volume oculto" id="topoSync" data-de="telaSync"><button class="btn round casa" title="Home (⇧⌘H)" aria-label="Home"><span class="sym s-home" aria-hidden="true"></span></button><div class="volume-text"><h1>Import</h1></div></div>
+    <div class="volume oculto" id="topoOpcoes" data-de="telaOpcoes"><button class="btn round casa" title="Home (⇧⌘H)" aria-label="Home"><span class="sym s-home" aria-hidden="true"></span></button><div class="volume-text"><h1>Settings</h1></div></div>
+  </header>
   <div class="scroll" id="scroll">
 
   <!-- Sign in -->
@@ -100,20 +124,7 @@
   </section>
 
   <!-- Drive -->
-  <section id="telaUnidade" class="tela oculto">
-    <header class="volume">
-      <div class="volume-text">
-        <h1 id="discoTitulo">Tele2Drive</h1>
-        <p><span class="dot" id="discoPonto"></span><span id="discoSub">Not connected</span></p>
-      </div>
-      <div class="volume-actions">
-        <button class="btn round" id="btSincPastas" title="Sync now" aria-label="Sync now"><span class="sym s-sync" aria-hidden="true"></span></button>
-        <button class="btn round oculto" id="btDesmontar" title="Disconnect the drive" aria-label="Disconnect"><span class="sym s-eject" aria-hidden="true"></span></button>
-        <button class="btn round oculto" id="btAbrir" title="Open in Finder" aria-label="Open in Finder"><span class="sym s-finder" aria-hidden="true"></span></button>
-        <button class="btn" id="btMontar">Connect</button>
-        <button class="btn primary" id="btEnviar"><span class="sym s-upload" aria-hidden="true"></span>Upload</button>
-      </div>
-    </header>
+  <section id="telaUnidade" class="tela larga oculto">
 
     <div class="oculto" id="blocoTransf">
       <div class="h2row"><h2>Transfers</h2><div class="acoes" id="acoesTransf"><button class="btn" id="btPausarTudo"></button><button class="btn" id="btCancelarTudo">Cancel all</button></div></div>
@@ -139,12 +150,6 @@
 
   <!-- One folder, like Photos -->
   <section id="telaPasta" class="tela larga oculto">
-    <header class="volume">
-      <button class="btn round" id="btVoltar" title="Back" aria-label="Back"><span class="sym s-back" aria-hidden="true"></span></button>
-      <button class="btn round" id="btAvancar" title="Forward" aria-label="Forward"><span class="sym s-next" aria-hidden="true"></span></button>
-      <div class="volume-text"><nav id="trilho" aria-label="Folder path"></nav><h1 id="pastaNome"></h1><p id="pastaInfo"></p></div>
-      <div class="volume-actions"><button class="btn round" id="btSincAqui" title="Sync now" aria-label="Sync now"><span class="sym s-sync" aria-hidden="true"></span></button><button class="btn" id="btSelecionar">Select</button><button class="btn round" id="btPastaMais" title="More" aria-label="More for this folder"><span class="sym s-more" aria-hidden="true"></span></button><button class="btn primary" id="btEnviarAqui"><span class="sym s-upload" aria-hidden="true"></span>Upload</button></div>
-    </header>
     <div class="envio oculto" id="pastaEnvio"><button class="envio-ver" title="Show transfers"><span id="pastaEnvioTexto"></span></button><button class="btn round mini" data-pausa="envio" title="Pause" aria-label="Pause uploads"><span class="sym s-pause" aria-hidden="true"></span></button><button class="btn round mini" data-cancela="envio" title="Cancel" aria-label="Cancel uploads"><span class="sym s-close" aria-hidden="true"></span></button><span class="bar"><i id="pastaEnvioBarra"></i></span></div>
     <div class="envio oculto" id="pastaBaixa"><button class="envio-ver" title="Show transfers"><span id="pastaBaixaTexto"></span></button><button class="btn round mini" data-pausa="baixa" title="Pause" aria-label="Pause downloads"><span class="sym s-pause" aria-hidden="true"></span></button><button class="btn round mini" data-cancela="baixa" title="Cancel" aria-label="Cancel downloads"><span class="sym s-close" aria-hidden="true"></span></button><span class="bar"><i id="pastaBaixaBarra"></i></span></div>
     <div class="ferramentas" id="ferramentas">
@@ -171,7 +176,6 @@
 
   <!-- Import -->
   <section id="telaSync" class="tela oculto">
-    <h1>Import</h1>
     <p class="lead">Show files from your Telegram chats in the drive. Nothing is imported unless you choose a chat.</p>
 
     <div class="group oculto" id="blocoSync">
@@ -208,7 +212,6 @@
 
   <!-- Settings -->
   <section id="telaOpcoes" class="tela oculto">
-    <h1>Settings</h1>
 
     <div class="group account" id="usuario">
       <div class="row"><span class="avatar" id="avatar" aria-hidden="true"></span><div class="row-text"><b id="contaNome">Account</b><small>Signed in to Telegram</small></div><button class="btn danger" id="btSair">Sign out…</button></div>

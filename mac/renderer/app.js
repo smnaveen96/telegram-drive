@@ -119,12 +119,11 @@ addEventListener('pointermove', (e) => {
 }, { passive: true });
 
 const SINC = [$('btSincPastas'), $('btSincAqui')];   // on the drive page and inside a folder
-const TITULOS = { unidade: 'Tele2Drive', sync: 'Import', opcoes: 'Settings' };
-$('scroll').addEventListener('scroll', () => $('tituloBarra').classList.toggle('visivel', $('scroll').scrollTop > 44), { passive: true });
 
 const TELAS = { unidade: 'telaUnidade', pasta: 'telaPasta', sync: 'telaSync', opcoes: 'telaOpcoes' };
 function mostrar(id) {
   for (const s of document.querySelectorAll('.tela')) s.classList.toggle('oculto', s.id !== id);
+  for (const t of $('topo').children) t.classList.toggle('oculto', t.dataset.de !== id);
 }
 
 function render(s) {
@@ -225,7 +224,6 @@ $('btOutraConta').onclick = () => { qrPedido = false; api.pararReconexao(); };
 // ---------- navigation ----------
 function irPara(tela, titulo) {
   telaAtual = tela;
-  $('tituloBarra').textContent = titulo || TITULOS[tela];
   const nav = tela === 'pasta' ? 'unidade' : tela;   // a folder belongs to the drive
   anotar();
   document.querySelectorAll('.nav').forEach((x) => {
@@ -242,6 +240,12 @@ function abrirTela(tela) {
   if (estado) render(estado);
 }
 document.querySelectorAll('.nav').forEach((b) => b.addEventListener('click', () => abrirTela(b.dataset.tela)));
+
+api.aoTelaCheia((v) => document.body.classList.toggle('tela-cheia', v));
+// home: the main page of the drive, from anywhere
+const paraCasa = () => { if (telaAtual !== 'unidade') abrirTela('unidade'); $('scroll').scrollTop = 0; };
+document.querySelectorAll('.casa').forEach((b) => { b.onclick = paraCasa; });
+addEventListener('keydown', (e) => { if (e.metaKey && e.shiftKey && !e.altKey && e.key.toLowerCase() === 'h' && !document.querySelector('dialog[open]') && !document.body.classList.contains('signed-out')) { e.preventDefault(); paraCasa(); } });
 
 // ---------- back and forward through everything that was opened, each page where it was left ----------
 const trilha = [{ tela: 'unidade', p: null, y: 0, n: 0 }]; let onde = 0;
@@ -280,6 +284,7 @@ const galeria = criarGaleria({ $, ver, chamar, fmt, plural, deslizar, pontos, to
 } });
 
 // ---------- sidebar: drag the edge to resize, drag it far left or use the button to hide ----------
+const ALTO_TOPO = 60;   // the bar at the top, as in style.css
 const LARGURA = { padrao: 200, min: 160, max: 340 };
 const lateral = { largura: LARGURA.padrao, aberta: true };
 try { Object.assign(lateral, JSON.parse(localStorage.getItem('lateral') || '{}')); } catch { /* first run */ }
@@ -290,15 +295,16 @@ const calmo = matchMedia('(prefers-reduced-motion: reduce)');
  */
 function deslizarGrade(mudar) {
   const rolo = $('scroll'), lado = $('sidebar'), alto = innerHeight;
-  const todos = [...$('telaPasta').querySelectorAll('#btVoltar, .volume-text, .volume-actions, #pastaEnvio, #pastaBaixa, #pastaEspera, #tipos, #ordem, #vista, #pastaVazia, .itens h2, .itens .tile, .capa, .foto > b')];
+  const todos = [...$('topoPasta').children, ...$('telaPasta').querySelectorAll('#pastaEnvio, #pastaBaixa, #pastaEspera, #tipos, #ordem, #vista, #pastaVazia, .itens h2, .itens .tile, .capa, .foto > b')];
   const medir = () => todos.map((e) => e.getBoundingClientRect());
   const antes = medir(), lado0 = lado.getBoundingClientRect().left;   // where they are now, also halfway through a slide
   for (const e of [lado, ...todos]) for (const a of e.getAnimations()) if (a.id === 'lateral') a.cancel();
   for (const a of deslizarGrade.dentro || []) a.cancel();
-  document.body.classList.add('salto');
+  document.body.classList.add('salto', 'desliza');
+  clearTimeout(deslizarGrade.fim); deslizarGrade.fim = setTimeout(() => document.body.classList.remove('desliza'), 430);
   mudar();
   // the picture at the top stays at the top
-  const i0 = rolo.scrollTop > 0 ? todos.findIndex((e, i) => e.matches('.capa, .tile') && antes[i].bottom > 66) : -1;
+  const i0 = rolo.scrollTop > 0 ? todos.findIndex((e, i) => e.matches('.capa, .tile') && antes[i].bottom > ALTO_TOPO) : -1;
   if (i0 >= 0) rolo.scrollTop += todos[i0].getBoundingClientRect().top - antes[i0].top;
   const depois = medir(), lado1 = lado.getBoundingClientRect().left;
   document.body.classList.remove('salto');
@@ -320,7 +326,7 @@ function deslizarGrade(mudar) {
 }
 function aplicarLateral(guardar = true) {
   // The number of columns follows the window, not the sidebar: pictures get larger or smaller and keep their rows.
-  const livre = Math.min(1240, innerWidth - 68 - LARGURA.padrao - 6);
+  const livre = innerWidth - 52 - LARGURA.padrao - 6;
   document.body.style.setProperty('--colunas', Math.max(2, Math.floor((livre + 5) / 123)));
   document.body.style.setProperty('--colunas-pastas', Math.max(2, Math.floor((livre + 22) / 130)));
   const abre = document.body.classList.contains('sidebar-hidden') === lateral.aberta;
@@ -328,8 +334,10 @@ function aplicarLateral(guardar = true) {
   else porLateral();
   if (guardar) localStorage.setItem('lateral', JSON.stringify(lateral));
 }
+const maxLateral = () => Math.max(LARGURA.min, Math.min(LARGURA.max, Math.round(innerWidth * 0.4)));
+const caber = (x) => Math.max(LARGURA.min, Math.min(maxLateral(), Math.round(x)));
 function porLateral() {
-  const max = Math.max(LARGURA.min, Math.min(LARGURA.max, Math.round(innerWidth * 0.4)));
+  const max = maxLateral();
   const px = Math.max(LARGURA.min, Math.min(max, lateral.largura || LARGURA.padrao));
   document.body.style.setProperty('--sidebar-w', `${px}px`);
   document.body.classList.toggle('sidebar-hidden', !lateral.aberta);
@@ -348,23 +356,33 @@ addEventListener('keydown', (e) => {   // the Mac's usual shortcut: Control-Comm
 $('resizer').addEventListener('pointerdown', (e) => {
   if (e.button) return;
   e.preventDefault();
-  const folga = $('sidebar').getBoundingClientRect().right - e.clientX;
+  const folga = $('sidebar').getBoundingClientRect().right - e.clientX, antes = lateral.largura, corpo = document.body;
   const fim = new AbortController();
-  // Ends on every way a drag can stop. Hiding the sidebar ends it too: its handle disappears, and
-  // waiting for that handle to report the end left the resize pointer on over the whole app.
+  let dobra = 0;
+  // Far left hides the sidebar, and coming back in the same drag shows it again. Between the two points lies a gap,
+  // so a hand that rests on the line does not make it flicker.
+  const abrir = (sim) => {
+    corpo.classList.add('dobra'); clearTimeout(dobra); dobra = setTimeout(() => corpo.classList.remove('dobra'), 430);
+    lateral.aberta = sim; aplicarLateral(false);
+  };
+  // Ends on every way a drag can stop.
   const soltar = () => {
     if (fim.signal.aborted) return;
-    fim.abort(); document.body.classList.remove('resizing'); aplicarLateral();
+    fim.abort(); corpo.classList.remove('resizing');
+    if (!lateral.aberta) lateral.largura = antes;   // next time it opens as wide as it was, not at its narrowest
+    aplicarLateral();
   };
   const mover = (m) => {
     if (m.buttons === 0) return soltar();   // released outside the window
     const x = m.clientX + folga - 6;
-    if (x <= LARGURA.min * 0.6) { lateral.aberta = false; return soltar(); }
-    lateral.largura = Math.max(LARGURA.min, Math.min(LARGURA.max, Math.round(x)));
-    aplicarLateral(false);
+    if (!lateral.aberta && x < LARGURA.min * 0.75) return;
+    if (lateral.aberta && x <= LARGURA.min * 0.6) return abrir(false);
+    lateral.largura = caber(x);
+    if (lateral.aberta) aplicarLateral(false); else abrir(true);
   };
-  try { $('resizer').setPointerCapture(e.pointerId); } catch { /* the listeners below are on the window anyway */ }
-  document.body.classList.add('resizing');
+  // held by the page, not by the handle: the handle disappears with the sidebar
+  try { corpo.setPointerCapture(e.pointerId); } catch { /* the listeners below are on the window anyway */ }
+  corpo.classList.add('resizing');
   const o = { signal: fim.signal };
   addEventListener('pointermove', mover, o);
   for (const t of ['pointerup', 'pointercancel', 'blur']) addEventListener(t, soltar, o);
@@ -372,7 +390,8 @@ $('resizer').addEventListener('pointerdown', (e) => {
 $('resizer').addEventListener('dblclick', () => { lateral.largura = LARGURA.padrao; aplicarLateral(); });
 $('resizer').addEventListener('keydown', (e) => {
   const d = { ArrowLeft: -10, ArrowRight: 10 }[e.key];
-  if (d) { e.preventDefault(); lateral.largura = Math.max(LARGURA.min, Math.min(LARGURA.max, lateral.largura + d)); aplicarLateral(); }
+  if (d) { e.preventDefault(); lateral.largura = caber(caber(lateral.largura) + d); aplicarLateral(); }
+  else if (e.key === 'Enter') { e.preventDefault(); alternarLateral(); $('btSidebar').focus(); }
 });
 addEventListener('resize', () => aplicarLateral(false));
 aplicarLateral(false);
@@ -1031,6 +1050,27 @@ $('avisoAtualizacao').addEventListener('cancel', (e) => { if (instalando) e.prev
 $('avisoAtualizacao').addEventListener('close', () => { $('btBaixarAtualizacao').textContent = 'Update'; localStorage.setItem('depois:' + $('avisoAtualizacao').dataset.versao, Date.now()); });
 $('btIgnorarAtualizacao').onclick = () => $('avisoAtualizacao').close();
 setInterval(() => checarAtualizacao(), 3600e3);
+api.aoPedirAtualizacao(() => checarAtualizacao(true));   // from the menu at the top of the screen
+
+// The window moves from any empty place: the top, the sidebar and the page. All of it is done here, because the built-in
+// dragging (-webkit-app-region) did nothing with a real mouse. In an open folder the space around the files
+// draws a selection instead, so there the header does it.
+const FIRME = 'button, a, input, select, textarea, label, summary, dialog, .menu, .tile-box, .resizer, .path, .segmented, [data-p], [draggable=true]';
+document.addEventListener('pointerdown', (e) => {
+  const t = e.target, rolo = $('scroll');
+  if (e.button || e.ctrlKey || !t.closest || (t.closest(FIRME) && (!t.closest('.visor-barra') || t.closest('button'))) || (t === rolo && e.offsetX > rolo.clientWidth)) return;
+  if (galeria.aberta() && rolo.contains(t) && !t.closest('.ferramentas')) return;
+  const x = e.screenX, y = e.screenY, fim = new AbortController(), o = { signal: fim.signal };
+  let anda = false, quadro = 0;
+  const manda = () => { quadro = 0; api.moverJanela(false); };
+  addEventListener('pointermove', (m) => {
+    if (!anda) { if (Math.hypot(m.screenX - x, m.screenY - y) < 4) return; anda = true; api.moverJanela(true); return; }
+    quadro = quadro || requestAnimationFrame(manda);
+  }, o);
+  const solta = () => { fim.abort(); if (quadro) { cancelAnimationFrame(quadro); manda(); } };
+  for (const s of ['pointerup', 'pointercancel', 'blur']) addEventListener(s, solta, o);
+});
+document.addEventListener('dblclick', (e) => { if ((e.target.closest('.topo') && !e.target.closest('button')) || (e.target === $('sidebar') && e.clientY < 50)) api.duploNoTopo(); });
 
 $('visor').addEventListener('close', () => document.body.append($('toast')));
 api.aoMudarEstado(render);
