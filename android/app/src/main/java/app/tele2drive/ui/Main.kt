@@ -29,6 +29,8 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import app.tele2drive.join
+import app.tele2drive.subfolders
 import app.tele2drive.App
 import app.tele2drive.Auth
 import app.tele2drive.Folder
@@ -60,6 +62,8 @@ class Desk(val app: App, val nav: Nav) {
     /** "gallery" or "files", chosen on the drive page and still waiting for a folder. */
     var way by mutableStateOf<String?>(null)
     var naming by mutableStateOf(false)
+    /** The new folder goes in here. Null: it becomes a folder of the drive. */
+    var namingIn by mutableStateOf<Screen.Inside?>(null)
     /** The folder that is getting a new name. */
     var renaming by mutableStateOf<Folder?>(null)
     /** Stops what [busy] talks about. */
@@ -167,7 +171,7 @@ fun Main(app: App, nav: Nav, auth: Auth) {
                     val take = { w: String -> desk.adding = false; desk.into = null; if (open != null) fill(w, open.folder, open.dir) else desk.way = w }
                     Way(R.drawable.ic_photos, "Gallery", Color(0xFF9A5CF0), Color(0xFF7036D8)) { take("gallery") }
                     Way(R.drawable.ic_file, "Files", Color(0xFF4A95F7), Color(0xFF1C63DA)) { take("files") }
-                    if (open == null) Way(R.drawable.ic_newfolder, "New folder", Color(0xFF3FBF7A), Color(0xFF178A4C)) { desk.adding = false; desk.naming = true }
+                    Way(R.drawable.ic_newfolder, "New folder", Color(0xFF3FBF7A), Color(0xFF178A4C)) { desk.adding = false; desk.into = null; desk.namingIn = open; desk.naming = true }
                 }
             }
             // which folder?
@@ -179,7 +183,7 @@ fun Main(app: App, nav: Nav, auth: Auth) {
                         if (incoming.isNotEmpty()) { bring(incoming, f, ""); nav.incoming.value = emptyList() } else desk.way?.let { fill(it, f, "") }
                         desk.way = null
                     } }
-                    SheetRow(R.drawable.ic_newfolder, "New folder") { desk.naming = true }
+                    SheetRow(R.drawable.ic_newfolder, "New folder") { desk.namingIn = null; desk.naming = true }
                 }
             }
             var lastSheet by remember { mutableStateOf<(@Composable ColumnScope.() -> Unit)?>(null) }
@@ -191,15 +195,21 @@ fun Main(app: App, nav: Nav, auth: Auth) {
                 var busy by remember { mutableStateOf(false) }
                 var error by remember { mutableStateOf<String?>(null) }
                 val make = {
-                    val n = name.trim()
+                    val inside = desk.namingIn
+                    val n = if (inside == null) name.trim() else name.trim().trim('.').trim()
                     if (n.isEmpty() || busy) Unit
                     else if (n.any { it in "/\\:*?\"<>|" }) error = "A name can't contain / \\ : * ? \" < > |"
+                    else if (inside != null) {
+                        val there = subfolders(app.backend.files(inside.folder.id).value.orEmpty(), inside.dir)
+                        if (there.any { it.equals(n, true) }) error = "You already have a folder with this name here."
+                        else { desk.naming = false; nav.go(Screen.Inside(inside.folder, join(inside.dir, n))) }
+                    }
                     else if (folders.orEmpty().any { it.title.equals(n, true) }) error = "You already have a folder with this name."
                     else { busy = true; error = null; scope.launch { try { app.backend.newFolder(n); desk.naming = false } catch (e: Exception) { error = e.message } finally { busy = false } } }
                 }
                 T("New folder", size = 21.sp, weight = 700)
                 Spacer(Modifier.height(18.dp))
-                Field(name, { name = it.take(100) }, "Name", focus = true, onDone = { make() })
+                Field(name, { name = it.take(100) }, desk.namingIn?.let { "Name, inside ${it.dir.substringAfterLast('/').ifEmpty { it.folder.title }}" } ?: "Name", focus = true, onDone = { make() })
                 Note(error, Modifier.padding(top = 10.dp))
                 Row(Modifier.padding(top = 20.dp), Arrangement.spacedBy(10.dp)) {
                     Secondary("Cancel", Modifier.weight(1f)) { desk.naming = false }

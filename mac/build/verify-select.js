@@ -55,6 +55,7 @@ const PASSOS = `(async () => {
   $('btVoltar').click(); await w(80); if (!pecas().length) { document.querySelector('.tile').dispatchEvent(new MouseEvent('dblclick', { bubbles: true })); await w(120); }
   clica(peca('IMG_1.jpg'), { metaKey: true }); clica(peca('IMG_2.jpg'), { metaKey: true }); dir(peca('IMG_1.jpg')); ok('menu for two: ' + menu(), menu() === 'download selectall move copy copy trash' && $('menuPasta').textContent.includes('2 items')); $('menuPasta').hidePopover(); tecla('Escape');
   dir($('itens')); ok('empty space menu: ' + menu(), menu() === 'upload newfolder selectall download sync finder');
+  await pede('Sync inside a folder', () => $('btSincAqui').click(), 'sincronizarPastas'); await w(80); ok('sync answers and stays in the folder', visivel('telaPasta') && !$('btSincAqui').classList.contains('girando') && $('toast').textContent.length > 5);
   await pede('New folder here', async () => { item('newfolder'); await w(80); $('pergEntrada').value = 'Beach'; await responde(true); }, 'novaPastaEm', (a) => a[0] === '/Camera' && a[1] === 'Beach');
   $('btPastaMais').click(); await pede('Download this folder', () => item('download'), 'baixarItens', (a) => a[0][0] === '/Camera');
   clica(peca('IMG_1.jpg'), { metaKey: true }); await pede('Delete key', async () => { tecla('Backspace', { metaKey: true }); await responde(true); }, 'apagarItens');

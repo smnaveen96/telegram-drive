@@ -118,6 +118,7 @@ addEventListener('pointermove', (e) => {
   b.style.setProperty('--mx', `${e.clientX - q.left}px`); b.style.setProperty('--my', `${e.clientY - q.top}px`);
 }, { passive: true });
 
+const SINC = [$('btSincPastas'), $('btSincAqui')];   // on the drive page and inside a folder
 const TITULOS = { unidade: 'Tele2Drive', sync: 'Import', opcoes: 'Settings' };
 $('scroll').addEventListener('scroll', () => $('tituloBarra').classList.toggle('visivel', $('scroll').scrollTop > 44), { passive: true });
 
@@ -390,8 +391,8 @@ function renderUnidade(s) {
   ver('btMontar', !m); ver('btAbrir', !!m); ver('btDesmontar', !!m);
   renderEnvio(s, n); renderBaixa(s);
   const sinc = !!(s.sync && s.sync.pastasAgora);
-  $('btSincPastas').classList.toggle('girando', sinc);
-  $('btSincPastas').title = sinc ? 'Syncing…' : s.sync && s.sync.pastasUltimo ? `Sync now. Last checked ${quando(s.sync.pastasUltimo)}` : 'Sync now';
+  for (const b of SINC) b.classList.toggle('girando', sinc);
+  $('btSincPastas').title = $('btSincAqui').title = sinc ? 'Syncing…' : s.sync && s.sync.pastasUltimo ? `Sync now. Last checked ${quando(s.sync.pastasUltimo)}` : 'Sync now';
   if (galeria.aberta()) galeria.espera();
   desenharTransferencias(s.activity || []);
   desenharPastas((s.sync && s.sync.pastas) || [], !!m, !!(s.sync && s.sync.marcadas && s.sync.ultimo));
@@ -564,11 +565,12 @@ async function tirarPasta(p) {
   if (!await perguntar({ titulo: `Remove “${p.slice(1)}” from the drive?`, texto: 'Its files stay in your Telegram, and you can bring the folder back from the list at the bottom of this page.', sim: 'Remove', perigo: true })) return;
   if (await chamar(null, 'tirarPasta', p)) toast(`“${p.slice(1)}” removed from the drive.`);
 }
-$('btSincPastas').onclick = async () => {
-  $('btSincPastas').classList.add('girando');
-  const r = await chamar($('btSincPastas'), 'sincronizarPastas');
-  $('btSincPastas').classList.remove('girando');
+for (const bt of SINC) bt.onclick = async () => {
+  SINC.forEach((b) => b.classList.add('girando'));
+  const r = await chamar(bt, 'sincronizarPastas');
+  SINC.forEach((b) => b.classList.remove('girando'));
   if (!r) return;
+  if (galeria.aberta()) await galeria.atualizar();
   const n = r.novos || 0;
   toast(n ? `${plural(n, 'new file')} added.` : r.arquivos < 0 ? `${plural(-r.arquivos, 'deleted file')} removed.` : 'Everything is up to date.');
 };

@@ -254,7 +254,7 @@ fun Inside(s: Screen.Inside) {
                 }
             }
             if (here == null) item(span = wide) { Box(Modifier.fillMaxWidth().padding(top = 90.dp), Alignment.Center) { Dots(size = 10.dp) } }
-            else if (here.isEmpty() && subs.isEmpty()) item(span = wide) { Empty("This folder is empty", "Tap + to add photos, videos or files.", Modifier.padding(top = 60.dp)) {} }
+            else if (here.isEmpty() && subs.isEmpty()) item(span = wide) { Empty("This folder is empty", if (s.dir.isEmpty()) "Tap + to add photos, videos or files." else "Tap + to add something. The folder is saved with its first file.", Modifier.padding(top = 60.dp)) {} }
         }
         if (choosing) Actions(chosen.isNotEmpty(), chosen.any { !it.macOnly },
             share = { val l = chosen; leave(); send(desk, l, true) },

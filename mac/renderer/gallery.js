@@ -254,7 +254,7 @@ export function criarGaleria({ $, ver, chamar, fmt, plural, abrirPagina, desliza
       itens.length > 0 && ['selectall', 'Select all', () => { sel.clear(); selTudo(); }],
       itens.length > 0 && ['download', 'Download this folder', () => baixar([{ path: caminho }])],
       null,
-      ['sync', 'Sync now', () => $('btSincPastas').click()],
+      ['sync', 'Sync now', () => $('btSincAqui').click()],
       montada() && ['finder', 'Open in Finder', () => chamar(null, 'abrirPasta', caminho)],
     ], x, y);
   }
