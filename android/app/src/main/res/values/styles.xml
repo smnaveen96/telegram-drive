@@ -1,0 +1,7 @@
+<resources>
+    <style name="Theme.Drive" parent="android:Theme.Material.NoActionBar">
+        <item name="android:windowBackground">@color/window</item>
+        <item name="android:windowSplashScreenBackground">@color/window</item>
+    </style>
+    <color name="window">#FF101115</color>
+</resources>

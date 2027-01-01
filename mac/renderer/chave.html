@@ -1,0 +1,34 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' data:; style-src 'self'; script-src 'self'">
+<meta name="color-scheme" content="light dark">
+<title>Get your Telegram key</title>
+<link rel="stylesheet" href="symbols.css">
+<link rel="stylesheet" href="style.css">
+</head>
+<body class="guia">
+<div class="ambient" aria-hidden="true"></div>
+<div class="dragbar" aria-hidden="true"></div>
+<section class="passos">
+  <h1>Get your Telegram key</h1>
+  <p class="lead" id="intro"></p>
+  <ol>
+    <li id="p1"><span class="num">1</span><div><b></b><p></p><button class="btn oculto" id="btTelegram">Open Telegram</button></div></li>
+    <li id="p2"><span class="num">2</span><div><b></b><p></p></div></li>
+    <li id="p3"><span class="num">3</span><div><b></b><p></p><button class="btn primary oculto" id="btUsar">Use this key</button></div></li>
+  </ol>
+  <p class="error oculto" id="erro" role="alert"></p>
+  <p class="note rodape"><span class="sym s-lock" aria-hidden="true"></span><span>The right side is Telegram’s own website. Only your key is read there, never your number or code. It stays on this Mac. Never share it.</span></p>
+</section>
+<section class="site">
+  <p class="endereco"><span class="sym s-lock" aria-hidden="true"></span>my.telegram.org</p>
+  <div class="moldura">
+    <div class="oculto" id="semRede"><p>Telegram’s website did not open. Check your internet connection.</p><button class="btn primary" id="btDeNovo">Try again</button></div>
+    <div class="oculto" id="pronto"><span class="feito"><span class="sym s-check" aria-hidden="true"></span></span><h3>Your key is saved</h3></div>
+  </div>
+</section>
+<script type="module" src="chave.js"></script>
+</body>
+</html>

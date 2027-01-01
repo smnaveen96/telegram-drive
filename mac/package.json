@@ -1,0 +1,110 @@
+{
+  "name": "tele2drive",
+  "version": "1.6.0",
+  "description": "Tele2Drive - use Telegram as an unlimited drive on Windows",
+  "main": "main.js",
+  "author": "dimzfrantic",
+  "homepage": "https://github.com/dimzfrantic/Tele2Drive",
+  "desktopName": "Tele2Drive",
+  "license": "SEE LICENSE IN LICENSE",
+  "private": true,
+  "scripts": {
+    "start": "electron .",
+    "test": "node test/test-envio-cifra.js && node test/test-sync.js && node test/test-pastas.js && node test/test-login-cache.js && node test/test-icones.js && node test/test-parent-folder.js && node test/test-atualizacao.js && node test/test-flood-wait.js && node test/test-cache-cleanup.js && node test/test-pastas-retry.js && node test/test-pastas-scan.js && node test/test-cancel.js && node test/test-bigfile.js && node test/test-drive.js && node test/test-drive-name.js && node test/test-envios.js && node test/test-itens.js && node test/test-encaminhar.js && node test/test-atualizar-mac.js",
+    "test:ui": "electron build/verify-login-flow.js && electron build/verify-update-banner.js",
+    "dist": "npm run dist:personal && npm run dist:public",
+    "dist:mac": "electron-builder --mac dmg zip --arm64",
+    "dist:linux": "electron-builder --linux AppImage deb tar.gz",
+    "dist:linux:public": "electron-builder --linux AppImage deb tar.gz --config build/public.config.js",
+    "dist:win": "electron-builder --win nsis portable",
+    "clean": "node build/limpar.js",
+    "dist:personal": "node build/limpar-dist.js && electron-builder --win nsis portable && node build/limpar-dist.js && node build/limpar.js",
+    "dist:public": "node build/limpar-dist.js && electron-builder --win nsis portable --config build/public.config.js && node build/limpar-dist.js && node build/limpar.js"
+  },
+  "build": {
+    "appId": "com.dimzfrantic.tele2drive",
+    "productName": "Tele2Drive",
+    "copyright": "Modified by dimzfrantic - based on Xerife TeleDisco by Xerife Tech",
+    "files": [
+      "main.js",
+      "preload.js",
+      "src/**",
+      "renderer/**",
+      "assets/**"
+    ],
+    "extraResources": [
+      {
+        "from": "vendor",
+        "to": "vendor",
+        "filter": [
+          "rclone",
+          "dedos.node",
+          "rclone.exe",
+          "winfsp.msi",
+          "LICENSE*"
+        ]
+      }
+    ],
+    "compression": "maximum",
+    "npmRebuild": false,
+    "directories": {
+      "output": "dist"
+    },
+    "mac": {
+      "icon": "assets/AppIcon.icon",
+      "category": "public.app-category.utilities",
+      "identity": null,
+      "target": [
+        { "target": "dmg", "arch": ["arm64"] },
+        { "target": "zip", "arch": ["arm64"] }
+      ],
+      "artifactName": "Tele2Drive-Mac-${version}-${arch}.${ext}"
+    },
+    "win": {
+      "icon": "assets/icon.ico",
+      "target": [
+        "nsis",
+        "portable"
+      ]
+    },
+    "linux": {
+      "icon": "assets/icon.png",
+      "category": "Utility",
+      "maintainer": "dimzfrantic <dimzfrantic@users.noreply.github.com>",
+      "syncDesktopName": true,
+      "target": [
+        "AppImage",
+        "deb",
+        "tar.gz"
+      ],
+      "artifactName": "Tele2Drive-${version}-${arch}.${ext}"
+    },
+    "deb": {
+      "depends": [
+        "fuse3 | fuse"
+      ]
+    },
+    "nsis": {
+      "include": "build/installer.nsh",
+      "oneClick": false,
+      "perMachine": false,
+      "allowToChangeInstallationDirectory": true,
+      "createDesktopShortcut": true,
+      "createStartMenuShortcut": true,
+      "shortcutName": "Tele2Drive",
+      "artifactName": "Tele2Drive-${version}-setup.${ext}"
+    },
+    "portable": {
+      "artifactName": "Tele2Drive-${version}-portable.${ext}"
+    }
+  },
+  "dependencies": {
+    "big-integer": "^1.6.52",
+    "qrcode": "^1.5.4",
+    "telegram": "^2.26.22"
+  },
+  "devDependencies": {
+    "electron": "^45.5.0",
+    "electron-builder": "^26.18.0"
+  }
+}

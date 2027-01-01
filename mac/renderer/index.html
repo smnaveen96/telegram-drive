@@ -1,0 +1,402 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' data: drive:; media-src drive:; style-src 'self'; script-src 'self'">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<title>Tele2Drive</title>
+<link rel="stylesheet" href="symbols.css">
+<link rel="stylesheet" href="style.css">
+</head>
+<body class="signed-out">
+<div class="inicio" id="inicio" role="status" aria-label="Opening"><span class="dots" aria-hidden="true"><i></i><i></i><i></i></span></div>
+<div class="ambient" aria-hidden="true"></div>
+<svg class="sprite" aria-hidden="true">
+  <defs>
+    <linearGradient id="g-back" x1="0" y1="0" x2="0" y2="1"><stop offset="0" class="g-1"/><stop offset="1" class="g-2"/></linearGradient>
+    <linearGradient id="g-front" x1="0" y1="0" x2="0" y2="1"><stop offset="0" class="g-3"/><stop offset="1" class="g-4"/></linearGradient>
+    <linearGradient id="g-edge" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff" stop-opacity=".95"/><stop offset=".35" stop-color="#fff" stop-opacity=".25"/><stop offset="1" stop-color="#fff" stop-opacity=".45"/></linearGradient>
+    <radialGradient id="g-shade"><stop offset="0" stop-color="#0a1a3c" stop-opacity=".24"/><stop offset=".55" stop-color="#0a1a3c" stop-opacity=".1"/><stop offset="1" stop-color="#0a1a3c" stop-opacity="0"/></radialGradient>
+  </defs>
+  <symbol id="i-folder" viewBox="0 0 96 78">
+    <ellipse cx="48" cy="70" rx="45" ry="8" fill="url(#g-shade)"/>
+    <path fill="url(#g-back)" d="M8 19A11 11 0 0 1 19 8h13.500c3 0 5.800 1.200 7.900 3.300l1.700 1.700c1.300 1.300 3 2 4.800 2H77a11 11 0 0 1 11 11v33a11 11 0 0 1-11 11H19A11 11 0 0 1 8 59z"/>
+    <rect class="f-sheet f-s1" x="16" y="27" width="64" height="38" rx="5"/>
+    <rect class="f-sheet f-s2" x="16" y="30" width="64" height="36" rx="5"/>
+    <path class="f-front" fill="url(#g-front)" d="M8.0 35.0C8.0 28.3 12.3 24.0 19.0 24.0L77.0 24.0C83.7 24.0 88.0 28.3 88.0 35.0L88.0 59.0C88.0 65.7 83.7 70.0 77.0 70.0L19.0 70.0C12.3 70.0 8.0 65.7 8.0 59.0Z"/>
+    <path class="f-rim" fill="none" stroke="url(#g-edge)" stroke-width="1.100" d="M8.6 35.0C8.6 28.7 12.7 24.6 19.1 24.6L77.0 24.6C83.3 24.6 87.5 28.7 87.5 35.0L87.5 59.0C87.5 65.3 83.3 69.5 77.0 69.5L19.1 69.5C12.7 69.5 8.6 65.3 8.6 59.0Z"/>
+  </symbol>
+</svg>
+
+<aside class="sidebar" id="sidebar">
+  <nav aria-label="Main" id="menu">
+    <span class="pill" aria-hidden="true"></span>
+    <button class="nav ativo" data-tela="unidade" aria-current="page"><span class="sym s-drive" aria-hidden="true"></span>Drive</button>
+    <button class="nav" data-tela="sync"><span class="sym s-import" aria-hidden="true"></span>Import</button>
+    <button class="nav" data-tela="opcoes"><span class="sym s-settings" aria-hidden="true"></span>Settings</button>
+  </nav>
+</aside>
+<div class="resizer" id="resizer" role="separator" aria-orientation="vertical" aria-label="Sidebar width" tabindex="0"></div>
+
+<main>
+  <div class="dragbar"><span class="bar-title" id="tituloBarra" aria-hidden="true"></span></div>
+  <div class="scroll" id="scroll">
+
+  <!-- Sign in -->
+  <section id="telaLogin" class="tela login oculto">
+    <img class="login-icon" src="../assets/logo.png" alt="">
+    <h1>Sign in to Telegram</h1>
+    <div class="oculto" id="passoGuia">
+      <p class="lead" id="semChave">First, get your own free key from Telegram. It takes about a minute and there is nothing to copy.</p>
+      <div class="actions"><button class="btn primary" id="btGuiaLogin">Get my key</button></div>
+      <button class="link" id="btTenhoChave">I already have a key</button>
+      <button class="link oculto" id="btCancelarGuia">Back</button>
+    </div>
+
+    <form class="panel oculto" id="passoChave">
+      <label class="field">api_id<input id="apiIdLogin" inputmode="numeric" placeholder="1234567" autocomplete="off"></label>
+      <label class="field">api_hash<input id="apiHashLogin" type="password" placeholder="32 characters" autocomplete="off"></label>
+      <p class="note">Never share these two values. They are stored only on this Mac.</p>
+      <p class="error oculto" id="erroChave" role="alert"></p>
+      <div class="actions"><button type="button" class="btn" id="btCancelarChave">Back</button><button class="btn primary" id="btSalvarChaveLogin">Continue</button></div>
+    </form>
+
+    <div class="panel center oculto" id="passoReconectando">
+      <p id="dicaReconectando">Signing you in…</p>
+      <div class="esperando curto"><span class="dots" aria-hidden="true"><i></i><i></i><i></i></span></div>
+      <div class="actions"><button class="btn" id="btOutraConta">Use another account</button></div>
+    </div>
+
+    <div class="segmented" id="abas" role="group" aria-label="How to sign in">
+      <span class="pill" aria-hidden="true"></span>
+      <button class="aba ativo" data-aba="qr">QR code</button>
+      <button class="aba" data-aba="tel">Phone number</button>
+    </div>
+
+    <div class="qr" id="passoQr">
+      <div class="qrbox"><img id="qrImg" alt="Sign-in QR code"><span id="qrCarregando" role="status" aria-label="Creating code"><span class="dots" aria-hidden="true"><i></i><i></i><i></i></span></span></div>
+      <p>On your phone, open Telegram and go to <b>Settings</b>, <b>Devices</b>, <b>Link Desktop Device</b>. Then scan this code.</p>
+    </div>
+
+    <form class="panel oculto" id="passoTel">
+      <label class="field">Phone number<input id="tel" value="+91 " placeholder="+91 98765 43210" inputmode="tel" autocomplete="off"></label>
+      <p class="note" id="telPrevia"></p>
+      <p class="error oculto" role="alert"></p>
+      <div class="actions"><button class="btn primary" id="btCodigo">Send code</button></div>
+    </form>
+    <form class="panel oculto" id="passoCod">
+      <label class="field">Code<input id="cod" inputmode="numeric" maxlength="8" placeholder="12345" autocomplete="off"></label>
+      <p class="note" id="dicaCod">Enter the code Telegram sent you.</p>
+      <p class="error oculto" role="alert"></p>
+      <div class="actions"><button type="button" class="btn" id="btVoltarTel">Back</button><button class="btn primary" id="btEntrar">Sign in</button></div>
+    </form>
+    <form class="panel oculto" id="passoSenha">
+      <label class="field">Two-step verification password<input id="senha" type="password" autocomplete="off"></label>
+      <p class="error oculto" role="alert"></p>
+      <div class="actions"><button class="btn primary" id="btSenha">Sign in</button></div>
+    </form>
+    <div class="oculto" id="linhaTrocarChave"><button class="link" id="btTrocarChave">Change app key</button></div>
+  </section>
+
+  <!-- Drive -->
+  <section id="telaUnidade" class="tela oculto">
+    <header class="volume">
+      <div class="volume-text">
+        <h1 id="discoTitulo">Tele2Drive</h1>
+        <p><span class="dot" id="discoPonto"></span><span id="discoSub">Not connected</span></p>
+      </div>
+      <div class="volume-actions">
+        <button class="btn round" id="btSincPastas" title="Sync now" aria-label="Sync now"><span class="sym s-sync" aria-hidden="true"></span></button>
+        <button class="btn round oculto" id="btDesmontar" title="Disconnect the drive" aria-label="Disconnect"><span class="sym s-eject" aria-hidden="true"></span></button>
+        <button class="btn round oculto" id="btAbrir" title="Open in Finder" aria-label="Open in Finder"><span class="sym s-finder" aria-hidden="true"></span></button>
+        <button class="btn" id="btMontar">Connect</button>
+        <button class="btn primary" id="btEnviar"><span class="sym s-upload" aria-hidden="true"></span>Upload</button>
+      </div>
+    </header>
+
+    <div class="oculto" id="blocoTransf">
+      <div class="h2row"><h2>Transfers</h2><div class="acoes" id="acoesTransf"><button class="btn" id="btPausarTudo"></button><button class="btn" id="btCancelarTudo">Cancel all</button></div></div>
+      <div class="group" id="atividade"></div>
+      <p class="foot" id="avisoTransf">Keep the originals until this list is empty.</p>
+    </div>
+
+    <div class="h2row"><h2>Folders</h2><button class="btn" id="btNovaPasta"><span class="sym s-plus" aria-hidden="true"></span>New folder</button></div>
+    <div class="folders" id="pastasGrade"></div>
+    <div class="esperando oculto" id="pastasEspera" role="status" aria-label="Loading"><span class="dots" aria-hidden="true"><i></i><i></i><i></i></span></div>
+    <div class="empty oculto" id="semPastas">
+      <svg class="folder"><use href="#i-folder"/></svg>
+      <p>Click Upload, or drop files and folders here.</p>
+    </div>
+
+    <div class="oculto" id="blocoFora">
+      <h2>Not in the drive</h2>
+      <div class="group" id="listaFora"></div>
+      <p class="foot">Their Telegram channels and files are untouched.</p>
+    </div>
+    <p class="foot last">Tele2Drive is still in testing. Keep another copy of anything you can’t lose.</p>
+  </section>
+
+  <!-- One folder, like Photos -->
+  <section id="telaPasta" class="tela larga oculto">
+    <header class="volume">
+      <button class="btn round" id="btVoltar" title="Back" aria-label="Back"><span class="sym s-back" aria-hidden="true"></span></button>
+      <button class="btn round" id="btAvancar" title="Forward" aria-label="Forward"><span class="sym s-next" aria-hidden="true"></span></button>
+      <div class="volume-text"><nav id="trilho" aria-label="Folder path"></nav><h1 id="pastaNome"></h1><p id="pastaInfo"></p></div>
+      <div class="volume-actions"><button class="btn" id="btSelecionar">Select</button><button class="btn round" id="btPastaMais" title="More" aria-label="More for this folder"><span class="sym s-more" aria-hidden="true"></span></button><button class="btn primary" id="btEnviarAqui"><span class="sym s-upload" aria-hidden="true"></span>Upload</button></div>
+    </header>
+    <div class="envio oculto" id="pastaEnvio"><button class="envio-ver" title="Show transfers"><span id="pastaEnvioTexto"></span></button><button class="btn round mini" data-pausa="envio" title="Pause" aria-label="Pause uploads"><span class="sym s-pause" aria-hidden="true"></span></button><button class="btn round mini" data-cancela="envio" title="Cancel" aria-label="Cancel uploads"><span class="sym s-close" aria-hidden="true"></span></button><span class="bar"><i id="pastaEnvioBarra"></i></span></div>
+    <div class="envio oculto" id="pastaBaixa"><button class="envio-ver" title="Show transfers"><span id="pastaBaixaTexto"></span></button><button class="btn round mini" data-pausa="baixa" title="Pause" aria-label="Pause downloads"><span class="sym s-pause" aria-hidden="true"></span></button><button class="btn round mini" data-cancela="baixa" title="Cancel" aria-label="Cancel downloads"><span class="sym s-close" aria-hidden="true"></span></button><span class="bar"><i id="pastaBaixaBarra"></i></span></div>
+    <div class="ferramentas" id="ferramentas">
+      <div class="segmented filters" id="tipos" role="group" aria-label="Which files to show">
+        <span class="pill" aria-hidden="true"></span>
+        <button class="aba" data-tipo="tudo">All<small></small></button>
+        <button class="aba" data-tipo="foto">Photos<small></small></button>
+        <button class="aba" data-tipo="video">Videos<small></small></button>
+        <button class="aba" data-tipo="arquivo">Files<small></small></button>
+      </div>
+      <span class="espaco"></span>
+      <select id="ordem" aria-label="Sort by"><option value="novos">Newest first</option><option value="antigos">Oldest first</option><option value="nome">Name</option><option value="maior">Largest first</option></select>
+      <div class="segmented vista" id="vista" role="group" aria-label="View">
+        <span class="pill" aria-hidden="true"></span>
+        <button class="aba" data-vista="grade" title="Grid" aria-label="Grid"><span class="sym s-grid" aria-hidden="true"></span></button>
+        <button class="aba" data-vista="lista" title="List" aria-label="List"><span class="sym s-list" aria-hidden="true"></span></button>
+      </div>
+    </div>
+    <div class="itens" id="itens"></div>
+    <div id="fimItens" aria-hidden="true"></div>
+    <div class="esperando oculto" id="pastaEspera" role="status" aria-label="Loading"><span class="dots" aria-hidden="true"><i></i><i></i><i></i></span></div>
+    <div class="empty oculto" id="pastaVazia"><svg class="folder"><use href="#i-folder"/></svg><p>Drop files here, or click Upload.</p></div>
+  </section>
+
+  <!-- Import -->
+  <section id="telaSync" class="tela oculto">
+    <h1>Import</h1>
+    <p class="lead">Show files from your Telegram chats in the drive. Nothing is imported unless you choose a chat.</p>
+
+    <div class="group oculto" id="blocoSync">
+      <div class="row">
+        <div class="row-text"><b id="syncStatus">Not checked yet</b><small id="syncProxima"></small></div>
+        <button class="btn" id="btSincronizar">Check now</button>
+      </div>
+      <div class="bar busy inset oculto" id="syncBarra"><i></i></div>
+      <div class="row">
+        <label class="row-text" for="syncFreq"><b>Check for new files</b></label>
+        <select id="syncFreq">
+          <option value="off">Only when I ask</option>
+          <option value="5">Every 5 minutes</option><option value="15">Every 15 minutes</option><option value="30">Every 30 minutes</option>
+          <option value="60">Every hour</option><option value="120">Every 2 hours</option><option value="360">Every 6 hours</option><option value="720">Every 12 hours</option>
+          <option value="horario">Every day at</option>
+        </select>
+        <input type="time" id="syncHorario" class="oculto" value="03:00" aria-label="Time of day">
+      </div>
+    </div>
+
+    <div class="h2row"><h2>Chats</h2>
+      <label class="search"><span class="sym s-search" aria-hidden="true"></span><input id="filtroConv" type="search" placeholder="Search" aria-label="Search chats" spellcheck="false"></label>
+    </div>
+    <div class="segmented filters" id="filtros" role="group" aria-label="Which chats to show">
+      <span class="pill" aria-hidden="true"></span>
+      <button class="aba" data-filtro="meus">Created by you<small></small></button>
+      <button class="aba" data-filtro="grupos">Groups<small></small></button>
+      <button class="aba" data-filtro="canais">Channels<small></small></button>
+      <button class="aba" data-filtro="todos">All<small></small></button>
+    </div>
+    <div class="group chats" id="listaConv"></div>
+    <p class="foot">Removing an imported file from the drive leaves the original message in Telegram.</p>
+  </section>
+
+  <!-- Settings -->
+  <section id="telaOpcoes" class="tela oculto">
+    <h1>Settings</h1>
+
+    <div class="group account" id="usuario">
+      <div class="row"><span class="avatar" id="avatar" aria-hidden="true"></span><div class="row-text"><b id="contaNome">Account</b><small>Signed in to Telegram</small></div><button class="btn danger" id="btSair">Sign out…</button></div>
+    </div>
+
+    <h2>Theme color</h2>
+    <div class="group"><div class="cores" id="cores" role="radiogroup" aria-label="Theme color"></div></div>
+
+    <h2>General</h2>
+    <div class="group">
+      <label class="row"><span class="row-text"><b>Connect the drive automatically</b></span><input type="checkbox" class="switch" id="optAutoMount"></label>
+      <label class="row"><span class="row-text"><b>Open at login</b></span><input type="checkbox" class="switch" id="optAutoStart"></label>
+    </div>
+
+    <h2>Uploads</h2>
+    <div class="group">
+      <div class="row">
+        <label class="row-text" for="optModo"><b>Copying files</b><small id="infoModo"></small></label>
+        <select id="optModo"><option value="cache">Copy fast, upload after</option><option value="direto">Upload while copying</option></select>
+      </div>
+      <div class="row" id="lblCache">
+        <label class="row-text" for="optCache"><b>Space for waiting uploads</b></label>
+        <select id="optCache"><option value="5">5 GB</option><option value="10">10 GB</option><option value="20">20 GB</option><option value="50">50 GB</option><option value="100">100 GB</option></select>
+      </div>
+    </div>
+
+    <h2>Storage on this Mac</h2>
+    <div class="group">
+      <div class="row">
+        <label class="row-text" for="optPrevias"><b>Preview cache</b><small id="infoPrevias"></small></label>
+        <button class="btn" id="btLimparPrevias">Clear</button>
+        <select id="optPrevias">
+          <option value="0">Off</option><option value="256">256 MB</option><option value="512">512 MB</option><option value="1024">1 GB</option>
+          <option value="2048">2 GB</option><option value="5120">5 GB</option><option value="10240">10 GB</option>
+        </select>
+      </div>
+      <label class="row"><span class="row-text"><b>Prepare previews in the background</b><small id="infoMiniaturas"></small></span><input type="checkbox" class="switch" id="optMiniaturas"></label>
+      <div class="row">
+        <div class="row-text"><b>Location</b><small class="path" id="infoPastaCache"></small></div>
+        <button class="btn oculto" id="btPastaPadrao">Reset</button>
+        <button class="btn" id="btPastaCache">Change…</button>
+      </div>
+    </div>
+
+    <h2>Encryption</h2>
+    <div class="group">
+      <div class="row">
+        <div class="row-text"><b>File encryption</b><small id="cifraStatus"></small></div>
+        <button class="btn oculto" id="btCifraNova">Set up…</button>
+        <button class="btn oculto" id="btCifraAbrir">Unlock…</button>
+        <button class="btn oculto" id="btCifraMudar">Change password…</button>
+      </div>
+      <label class="row oculto" id="cifraAtiva"><span class="row-text"><b>Encrypt new uploads</b></span><input type="checkbox" class="switch" id="optCifrar"></label>
+    </div>
+
+    <h2>Telegram</h2>
+    <div class="group">
+      <div class="row"><div class="row-text"><b>App key</b><small id="chaveStatus"></small></div><button class="btn oculto" id="btLimparChave">Use built-in key</button><button class="btn" id="btMudarChave">Change…</button></div>
+      <div class="row"><div class="row-text"><b>Changes from other computers</b><small>Checked every minute</small></div><button class="btn" id="btBuscar">Check now</button></div>
+      <div class="row"><div class="row-text"><b>File list backup</b><small>Saved to your <span id="nomeCanal">Tele2Drive</span> channel after each change</small></div><button class="btn" id="btBackup">Back up now</button></div>
+    </div>
+
+    <h2>About</h2>
+    <div class="group">
+      <div class="row"><div class="row-text"><b>Tele2Drive <span id="versaoApp">v0.11.3</span></b><small class="credit">Modified by <b>dimzfrantic</b> · Based on Xerife TeleDisco</small></div><button class="btn" id="btChecarAtualizacao">Check for updates</button></div>
+      <div class="row"><div class="row-text"><b>Troubleshooting</b></div><button class="btn" id="btDados">Open data folder</button><button class="btn" id="btLog">Show log</button></div>
+    </div>
+  </section>
+  </div>
+
+  <!-- Import: appears only when the choice of chats changed -->
+  <div class="choicebar oculto" id="barraSel" role="toolbar" aria-label="Selected files">
+    <div class="row-text"><b id="selTexto"></b><small id="selTam"></small></div>
+    <button class="btn" id="selTudo">Select all</button>
+    <button class="btn round" id="selMover" title="Move to…" aria-label="Move to another folder"><span class="sym s-move" aria-hidden="true"></span></button>
+    <button class="btn round" id="selCopiar" title="Copy to…" aria-label="Copy to another folder"><span class="sym s-copy" aria-hidden="true"></span></button>
+    <button class="btn round" id="selApagar" title="Delete" aria-label="Delete"><span class="sym s-trash" aria-hidden="true"></span></button>
+    <button class="btn primary" id="selBaixar"><span class="sym s-download" aria-hidden="true"></span>Download</button>
+  </div>
+  <div class="choicebar oculto" id="barraEscolha">
+    <div class="row-text"><b id="escolhaTitulo"></b><small id="escolhaTexto"></small></div>
+    <button class="btn" id="btDesfazerConv">Cancel</button>
+    <button class="btn primary" id="btSalvarConv">Import</button>
+  </div>
+  <div class="menu" id="menuPasta" popover role="menu">
+  </div>
+  <div id="toast" class="toast oculto" role="status"></div>
+</main>
+
+<!-- Photo and video viewer -->
+<dialog class="visor" id="visor" aria-label="Viewer">
+  <div class="visor-barra">
+    <div class="row-text"><b id="fotoNome"></b><small id="fotoInfo"></small></div>
+    <small id="fotoConta"></small>
+    <button class="btn" id="btFotoBaixar"><span class="sym s-download" aria-hidden="true"></span>Download</button>
+    <button class="btn round" id="btFotoFinder" title="Show in Finder" aria-label="Show in Finder"><span class="sym s-finder" aria-hidden="true"></span></button>
+    <button class="btn round" id="btFotoApagar" title="Delete" aria-label="Delete"><span class="sym s-trash" aria-hidden="true"></span></button>
+    <button class="btn round" id="btFecharFoto" title="Close" aria-label="Close"><span class="sym s-close" aria-hidden="true"></span></button>
+  </div>
+  <button class="btn round seta" id="btAnterior" title="Previous" aria-label="Previous"><span class="sym s-back" aria-hidden="true"></span></button>
+  <div class="palco" id="palco"></div>
+  <button class="btn round seta" id="btProxima" title="Next" aria-label="Next"><span class="sym s-next" aria-hidden="true"></span></button>
+</dialog>
+
+<div class="soltar oculto" id="soltar" aria-hidden="true"><span id="soltarTexto"></span></div>
+
+<!-- Sheets -->
+<!-- Shown only when our GitHub page has a newer version. -->
+<dialog class="sheet small" id="avisoAtualizacao" aria-labelledby="txtAtualizacao">
+  <form method="dialog">
+    <h3 id="txtAtualizacao"></h3>
+    <ul class="novidades" id="novidades"></ul>
+    <div class="baixando oculto" id="atualizaLinha"><small id="atualizaTexto" role="status"></small><span class="bar"><i id="atualizaBarra"></i></span></div>
+    <p class="error oculto" role="alert"></p>
+    <div class="actions"><button type="button" class="btn" id="btIgnorarAtualizacao">Later</button><button type="button" class="btn primary" id="btBaixarAtualizacao">Update</button></div>
+  </form>
+</dialog>
+
+<dialog class="sheet small" id="dlgDestino" aria-labelledby="tDestino">
+  <form method="dialog">
+    <h3 id="tDestino"></h3>
+    <div class="destinos" id="destinos"></div>
+    <div class="actions"><button type="button" class="btn" data-fechar>Cancel</button></div>
+  </form>
+</dialog>
+
+<dialog class="sheet small" id="dlgPergunta" aria-labelledby="pergTitulo">
+  <form method="dialog">
+    <h3 id="pergTitulo"></h3><p id="pergTexto"></p>
+    <label class="field oculto" id="pergCampo"><span id="pergRotulo"></span><input id="pergEntrada" autocomplete="off" maxlength="100"></label>
+    <div class="actions"><button type="button" class="btn" id="pergNao">Cancel</button><button class="btn primary" id="pergSim" value="sim">OK</button></div>
+  </form>
+</dialog>
+
+<dialog class="sheet" id="dlgCifraNova" aria-labelledby="tCifraNova">
+  <form>
+    <h3 id="tCifraNova">Set up encryption</h3>
+    <p>New uploads are locked on this Mac before they reach Telegram. They open only through Tele2Drive, not in the Telegram app on your phone.</p>
+    <label class="field">Password<input type="password" id="cifraSenha1" autocomplete="new-password"></label>
+    <label class="field">Repeat password<input type="password" id="cifraSenha2" autocomplete="new-password"></label>
+    <p class="note">If you forget this password, nobody can recover the files. Write it down somewhere safe.</p>
+    <p class="error oculto" role="alert"></p>
+    <div class="actions"><button type="button" class="btn" data-fechar>Cancel</button><button class="btn primary" id="btCifraLigar">Turn on encryption</button></div>
+  </form>
+</dialog>
+
+<dialog class="sheet" id="dlgCifraAbrir" aria-labelledby="tCifraAbrir">
+  <form>
+    <h3 id="tCifraAbrir">Unlock encrypted files</h3>
+    <label class="field">Encryption password<input type="password" id="cifraSenhaDesbloq" autocomplete="off"></label>
+    <p class="error oculto" role="alert"></p>
+    <div class="actions"><button type="button" class="btn" data-fechar>Cancel</button><button class="btn primary" id="btCifraDesbloq">Unlock</button></div>
+  </form>
+</dialog>
+
+<dialog class="sheet" id="dlgCifraMudar" aria-labelledby="tCifraMudar">
+  <form>
+    <h3 id="tCifraMudar">Change encryption password</h3>
+    <label class="field">Current password<input type="password" id="cifraAtual" autocomplete="off"></label>
+    <label class="field">New password<input type="password" id="cifraNova1" autocomplete="new-password"></label>
+    <label class="field">Repeat new password<input type="password" id="cifraNova2" autocomplete="new-password"></label>
+    <p class="error oculto" role="alert"></p>
+    <div class="actions"><button type="button" class="btn" data-fechar>Cancel</button><button class="btn primary" id="btCifraTrocar">Change password</button></div>
+  </form>
+</dialog>
+
+<dialog class="sheet" id="dlgChave" aria-labelledby="tChave">
+  <form>
+    <h3 id="tChave">Change app key</h3>
+    <p>Changing it signs you out.</p>
+    <button type="button" class="btn primary cheio" id="btGuiaChave">Get my key</button>
+    <p class="note">Or type one from <a href="https://my.telegram.org/auth" target="_blank" rel="noopener">my.telegram.org</a>, under API development tools.</p>
+    <label class="field">api_id<input id="apiId" inputmode="numeric" placeholder="1234567" autocomplete="off"></label>
+    <label class="field">api_hash<input id="apiHash" type="password" placeholder="32 characters" autocomplete="off"></label>
+    <p class="note">Never share these two values, even in a screenshot.</p>
+    <p class="error oculto" role="alert"></p>
+    <div class="actions"><button type="button" class="btn" data-fechar>Cancel</button><button class="btn primary" id="btSalvarChave">Change and sign out</button></div>
+  </form>
+</dialog>
+
+<dialog class="sheet wide" id="dlgLog" aria-labelledby="tLog">
+  <form method="dialog">
+    <h3 id="tLog">Log</h3>
+    <pre id="log" tabindex="0"></pre>
+    <div class="actions"><button class="btn primary">Done</button></div>
+  </form>
+</dialog>
+<button class="sidebar-toggle" id="btSidebar" title="Hide sidebar" aria-label="Hide sidebar" aria-controls="sidebar"><span class="sym s-sidebar" aria-hidden="true"></span></button>
+<script type="module" src="app.js"></script>
+</body>
+</html>
