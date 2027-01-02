@@ -34,6 +34,7 @@
     <span class="pill" aria-hidden="true"></span>
     <button class="nav ativo" data-tela="unidade" aria-current="page"><span class="sym s-drive" aria-hidden="true"></span>Drive</button>
     <button class="nav" data-tela="sync"><span class="sym s-import" aria-hidden="true"></span>Import</button>
+    <button class="nav" data-tela="lixo"><span class="sym s-trash" aria-hidden="true"></span>Bin</button>
     <button class="nav" data-tela="opcoes"><span class="sym s-settings" aria-hidden="true"></span>Settings</button>
   </nav>
 </aside>
@@ -63,6 +64,7 @@
       <div class="volume-actions"><button class="btn round" id="btSincAqui" title="Sync now" aria-label="Sync now"><span class="sym s-sync" aria-hidden="true"></span></button><button class="btn round" id="btNovaAqui" title="New folder (⇧⌘N)" aria-label="New folder"><span class="sym s-newfolder" aria-hidden="true"></span></button><button class="btn" id="btSelecionar">Select</button><button class="btn round" id="btPastaMais" title="More" aria-label="More for this folder"><span class="sym s-more" aria-hidden="true"></span></button><button class="btn primary" id="btEnviarAqui" title="Upload" aria-label="Upload"><span class="sym s-upload" aria-hidden="true"></span><span class="rotulo">Upload</span></button></div>
     </div>
     <div class="volume oculto" id="topoSync" data-de="telaSync"><button class="btn round casa" title="Home (⇧⌘H)" aria-label="Home"><span class="sym s-home" aria-hidden="true"></span></button><div class="volume-text"><h1>Import</h1></div></div>
+    <div class="volume oculto" id="topoLixo" data-de="telaLixo"><button class="btn round casa" title="Home (⇧⌘H)" aria-label="Home"><span class="sym s-home" aria-hidden="true"></span></button><div class="volume-text"><h1>Bin</h1><p id="lixoInfo"></p></div><div class="volume-actions"><button class="btn oculto" id="btEsvaziar">Empty Bin</button></div></div>
     <div class="volume oculto" id="topoOpcoes" data-de="telaOpcoes"><button class="btn round casa" title="Home (⇧⌘H)" aria-label="Home"><span class="sym s-home" aria-hidden="true"></span></button><div class="volume-text"><h1>Settings</h1></div></div>
   </header>
   <div class="scroll" id="scroll">
@@ -172,6 +174,14 @@
     <div id="fimItens" aria-hidden="true"></div>
     <div class="esperando oculto" id="pastaEspera" role="status" aria-label="Loading"><span class="dots" aria-hidden="true"><i></i><i></i><i></i></span></div>
     <div class="empty oculto" id="pastaVazia"><svg class="folder"><use href="#i-folder"/></svg><p>Drop files here, or click Upload.</p></div>
+  </section>
+
+  <!-- Bin -->
+  <section id="telaLixo" class="tela larga oculto">
+    <p class="lead oculto" id="lixoNota">After 30 days, items here are deleted for good.</p>
+    <div class="itens"><div class="fotos" id="lixoItens"></div></div>
+    <div id="fimLixo" aria-hidden="true"></div>
+    <div class="empty oculto" id="lixoVazio"><span class="sym s-trash" aria-hidden="true"></span><p>The Bin is empty.</p></div>
   </section>
 
   <!-- Import -->
@@ -288,8 +298,14 @@
     <button class="btn" id="selTudo">Select all</button>
     <button class="btn round" id="selMover" title="Move to…" aria-label="Move to another folder"><span class="sym s-move" aria-hidden="true"></span></button>
     <button class="btn round" id="selCopiar" title="Copy to…" aria-label="Copy to another folder"><span class="sym s-copy" aria-hidden="true"></span></button>
-    <button class="btn round" id="selApagar" title="Delete" aria-label="Delete"><span class="sym s-trash" aria-hidden="true"></span></button>
+    <button class="btn round" id="selApagar" title="Move to Bin" aria-label="Move to Bin"><span class="sym s-trash" aria-hidden="true"></span></button>
     <button class="btn primary" id="selBaixar"><span class="sym s-download" aria-hidden="true"></span>Download</button>
+  </div>
+  <div class="choicebar oculto" id="barraLixo" role="toolbar" aria-label="Selected items">
+    <div class="row-text"><b id="lixoSelTexto"></b><small id="lixoSelTam"></small></div>
+    <button class="btn" id="lixoTudo">Select all</button>
+    <button class="btn danger" id="lixoApagar">Delete now</button>
+    <button class="btn primary" id="lixoVoltar"><span class="sym s-putback" aria-hidden="true"></span>Put back</button>
   </div>
   <div class="choicebar oculto" id="barraEscolha">
     <div class="row-text"><b id="escolhaTitulo"></b><small id="escolhaTexto"></small></div>

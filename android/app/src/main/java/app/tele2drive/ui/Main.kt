@@ -50,13 +50,17 @@ sealed interface Screen {
     data class Pick(val folder: Folder, val dir: String) : Screen
     data class View(val folder: Folder, val dir: String, val key: String, val kind: app.tele2drive.Kind = app.tele2drive.Kind.ALL) : Screen
     data object FreeUp : Screen
+    data object Bin : Screen
 }
 
-private fun depth(s: Screen) = when (s) { is Screen.Inside -> 1 + if (s.dir.isEmpty()) 0 else s.dir.count { it == '/' } + 1; is Screen.View -> 90; is Screen.Pick -> 91; Screen.FreeUp -> 1; else -> 0 }
+private fun depth(s: Screen) = when (s) { is Screen.Inside -> 1 + if (s.dir.isEmpty()) 0 else s.dir.count { it == '/' } + 1; is Screen.View -> 90; is Screen.Pick -> 91; Screen.FreeUp, Screen.Bin -> 1; else -> 0 }
 
 /** Things any screen can ask for: a short message, an upload, a new folder. */
 class Desk(val app: App, val nav: Nav) {
     var message by mutableStateOf<String?>(null)
+    /** Undo for the message it was said with. */
+    var undo by mutableStateOf<Pair<String, () -> Unit>?>(null)
+    fun say(text: String, back: () -> Unit) { undo = text to back; message = text }
     /** The plus: what to add? */
     var adding by mutableStateOf(false)
     /** "gallery" or "files", chosen on the drive page and still waiting for a folder. */
@@ -104,7 +108,7 @@ fun Main(app: App, nav: Nav, auth: Auth) {
             before = left
         }
     }
-    LaunchedEffect(desk.message) { if (desk.message != null) { delay(3200); desk.message = null } }
+    LaunchedEffect(desk.message) { if (desk.message != null) { delay(if (desk.undo?.first == desk.message) 7000 else 3200); desk.message = null; desk.undo = null } }
 
     val notify = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) {}
     fun askNotify() { if (Build.VERSION.SDK_INT >= 33 && app.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != android.content.pm.PackageManager.PERMISSION_GRANTED) notify.launch(Manifest.permission.POST_NOTIFICATIONS) }
@@ -155,12 +159,13 @@ fun Main(app: App, nav: Nav, auth: Auth) {
                     is Screen.Pick -> Picker(s.dir.substringAfterLast('/').ifEmpty { s.folder.title }) { shots: List<Shot> -> app.uploads.add(app.host.fromGallery(shots, s.folder, s.dir)); nav.back(); askNotify() }
                     is Screen.View -> Viewer(s)
                     Screen.FreeUp -> FreeUp()
+                    Screen.Bin -> Bin()
                 } }
             }
             val top = nav.stack.last()
             if (top is Screen.Home || top is Screen.Transfers || top is Screen.Settings || top is Screen.Inside && !desk.selecting) Bottom(top, folders)
 
-            desk.busy?.let { Toast(it, true, desk.stop) } ?: desk.message?.let { Toast(it, false) }
+            desk.busy?.let { Toast(it, true, desk.stop) } ?: desk.message?.let { m -> Toast(m, false, undo = desk.undo?.takeIf { it.first == m }?.let { u -> { desk.message = null; desk.undo = null; u.second() } }) }
 
             // what to add?
             val open = (nav.stack.last() as? Screen.Inside) ?: desk.into?.let { Screen.Inside(it) }
@@ -281,10 +286,11 @@ private fun Way(icon: Int, name: String, a: Color, b: Color, onClick: () -> Unit
 }
 
 @Composable
-private fun BoxScope.Toast(text: String, busy: Boolean, stop: (() -> Unit)? = null) {
+private fun BoxScope.Toast(text: String, busy: Boolean, stop: (() -> Unit)? = null, undo: (() -> Unit)? = null) {
     Row(Modifier.align(Alignment.TopCenter).statusBarsPadding().padding(12.dp).glass(RoundedCornerShape(50), .86f).padding(horizontal = 20.dp, vertical = 13.dp), verticalAlignment = Alignment.CenterVertically) {
         if (busy) { Dots(LocalPal.current.text, 6.dp); Spacer(Modifier.width(12.dp)) }
-        T(text, if (stop != null) Modifier.weight(1f, false) else Modifier, size = 15.sp, weight = 500, lines = 2)
+        T(text, if (stop != null || undo != null) Modifier.weight(1f, false) else Modifier, size = 15.sp, weight = 500, lines = 2)
+        if (undo != null) Box(Modifier.padding(start = 6.dp).press(onClick = undo).padding(horizontal = 10.dp, vertical = 6.dp)) { T("Undo", size = 15.sp, weight = 700, color = LocalPal.current.accentText) }
         if (stop != null) Box(Modifier.padding(start = 8.dp).press("Stop", onClick = stop).size(34.dp), Alignment.Center) { Sym(R.drawable.ic_close, Modifier.size(18.dp)) }
     }
 }

@@ -31,9 +31,15 @@ class Itens {
     return nos;
   }
 
-  /** Deletes for good, in Telegram too. All messages go together: one request for many files. */
+  /** Into the Bin. Without one (tests) it is for good, in Telegram too. */
   async apagar(caminhos) {
     const nos = this._nos(caminhos), partes = [];
+    if (this.lixeira) {
+      const lixo = new Set(); let n = 0;
+      for (const no of nos) if (this.index().get(no.path)) { for (const id of this.lixeira().guardar(no.path).ids) lixo.add(id); n++; }
+      this.mudou();
+      return { apagados: n, lixo: [...lixo] };
+    }
     for (const n of nos) if (this.index().get(n.path)) partes.push(...this.index().remove(n.path));
     this.mudou();
     await this.server()._deleteOrphans(partes);

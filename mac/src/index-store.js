@@ -249,8 +249,10 @@ class IndexStore {
   }
 
   /** Mensagens ainda usadas por algum arquivo (cópias compartilham mensagens). Conjunto de tagParte. */
-  usedTags() {
+  usedTags(lixo = true) {
     const s = new Set();
+    // what is in the Bin is still needed
+    if (lixo) for (const x of Object.values(this.meta.lixo || {})) if (x && x.on) for (const n of x.nos || []) for (const pt of n.parts || []) s.add(tagParte(pt));
     for (const n of this.nodes.values()) if (n.type === 'file') for (const pt of n.parts || []) s.add(tagParte(pt));
     return s;
   }

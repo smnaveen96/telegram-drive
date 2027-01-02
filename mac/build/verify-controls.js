@@ -186,7 +186,7 @@ const CLICKS = `(async () => {
   await pede('updates', () => $('btChecarAtualizacao').click(), 'verificarAtualizacao', (a) => a[0] === true);
   $('btLog').click(); ok('log opens', $('dlgLog').open && $('log').textContent.includes('Signed in')); $('dlgLog').close();
   await pede('built-in key', async () => { $('btLimparChave').click(); await responde(true); }, 'limparChaveApi');
-  document.querySelector('.cor[data-cor=verde]').click(); ok('theme colour changes and is remembered', getComputedStyle(document.querySelector('#menu .pill')).backgroundColor === 'rgb(28, 125, 67)' && localStorage.getItem('cor') === 'verde' && document.querySelector('.cor[data-cor=verde]').getAttribute('aria-checked') === 'true'); document.querySelector('.cor[data-cor=azul]').click();
+  document.querySelector('.cor[data-cor=verde]').click(); ok('theme colour changes and is remembered', getComputedStyle(document.documentElement).getPropertyValue('--accent').trim() === '#1c7d43' && localStorage.getItem('cor') === 'verde' && document.querySelector('.cor[data-cor=verde]').getAttribute('aria-checked') === 'true'); document.querySelector('.cor[data-cor=azul]').click();
   $('btMudarChave').click(); await pede('guided key', () => $('btGuiaChave').click(), 'guiaChave'); await w(300);
   $('btMudarChave').click(); $('apiId').value = '1'; $('apiHash').value = 'x';
   await pede('change key', () => $('btSalvarChave').click(), 'salvarChaveApi');

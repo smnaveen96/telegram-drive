@@ -4,7 +4,7 @@ const { contextBridge } = require('electron');
 
 const canais = [
   'estado', 'enviarCodigo', 'entrar', 'senha', 'qrIniciar', 'qrCancelar', 'pararReconexao',
-  'limparPrevias', 'cancelarTransferencia', 'pausarTransferencias', 'cancelarTudo', 'descartarFalha', 'montar', 'desmontar', 'instalarWinfsp', 'abrirUnidade', 'abrirPasta', 'listarPasta', 'abrirArquivo', 'guiaChave', 'enviarArquivos', 'escolherArquivos', 'baixarItens', 'mostrarBaixado', 'apagarItens', 'moverItens', 'renomearItem', 'novaPastaEm', 'tirarPasta', 'listarDestinos', 'novaPasta', 'renomearPasta', 'sincronizarPastas', 'letras', 'backup',
+  'limparPrevias', 'cancelarTransferencia', 'pausarTransferencias', 'cancelarTudo', 'descartarFalha', 'montar', 'desmontar', 'instalarWinfsp', 'abrirUnidade', 'abrirPasta', 'listarPasta', 'abrirArquivo', 'guiaChave', 'enviarArquivos', 'escolherArquivos', 'baixarItens', 'mostrarBaixado', 'apagarItens', 'listarLixo', 'voltarDoLixo', 'apagarDoLixo', 'esvaziarLixo', 'moverItens', 'renomearItem', 'novaPastaEm', 'tirarPasta', 'listarDestinos', 'novaPasta', 'renomearPasta', 'sincronizarPastas', 'letras', 'backup',
   'conversas', 'salvarSync', 'sincronizar', 'buscarMudancas', 'reativarPasta', 'esquecerPasta',
   'sair', 'abrirDados', 'opcoes', 'salvarOpcoes', 'escolherPastaCache', 'validarChaveApi',
   'salvarChaveApi', 'limparChaveApi', 'cifraLigar', 'cifraDesligar', 'cifraDesbloquear', 'cifraTrocar',

@@ -1,5 +1,6 @@
 // Tele2Drive interface (no Node: only window.api via preload)
 import { criarGaleria } from './gallery.js';
+import { criarLixo } from './bin.js';
 import { vizinho, digitador } from './teclas.js';
 import { criarDeslize } from './deslize.js';
 import { CORES, corAtual, pintar } from './cor.js';
@@ -120,7 +121,7 @@ addEventListener('pointermove', (e) => {
 
 const SINC = [$('btSincPastas'), $('btSincAqui')];   // on the drive page and inside a folder
 
-const TELAS = { unidade: 'telaUnidade', pasta: 'telaPasta', sync: 'telaSync', opcoes: 'telaOpcoes' };
+const TELAS = { unidade: 'telaUnidade', pasta: 'telaPasta', lixo: 'telaLixo', sync: 'telaSync', opcoes: 'telaOpcoes' };
 function mostrar(id) {
   for (const s of document.querySelectorAll('.tela')) s.classList.toggle('oculto', s.id !== id);
   for (const t of $('topo').children) t.classList.toggle('oculto', t.dataset.de !== id);
@@ -155,6 +156,7 @@ function render(s) {
   const conteudo = `${s.stats.files}|${s.stats.bytes}|${s.stats.dirs}`;
   if (galeria.aberta() && logado && render.conteudo !== conteudo) galeria.atualizar();
   render.conteudo = conteudo;
+  if (logado && telaAtual === 'lixo') lixo.atualizar(s.lixo || {});
 
   const log = $('log');
   const fim = log.scrollTop + log.clientHeight >= log.scrollHeight - 10;
@@ -223,6 +225,7 @@ $('btOutraConta').onclick = () => { qrPedido = false; api.pararReconexao(); };
 
 // ---------- navigation ----------
 function irPara(tela, titulo) {
+  if (telaAtual === 'lixo' && tela !== 'lixo') { telaAtual = tela; lixo.sair(); }
   telaAtual = tela;
   const nav = tela === 'pasta' ? 'unidade' : tela;   // a folder belongs to the drive
   anotar();
@@ -282,6 +285,9 @@ const galeria = criarGaleria({ $, ver, chamar, fmt, plural, deslizar, pontos, to
   irPara(nome ? 'pasta' : 'unidade', nome);
   if (estado) render(estado);
 } });
+
+const lixo = criarLixo({ $, ver, chamar, fmt, plural, toast, perguntar, menu: (...a) => abrirMenu(...a), capa: galeria.capa, desenho: galeria.desenho, naPagina: () => telaAtual === 'lixo', mudou: () => {},
+  tique: (um, faixa) => { const t = document.createElement('span'), s = document.createElement('span'); t.className = 'tique'; s.className = 'sym s-check'; t.append(s); t.onclick = (e) => { e.stopPropagation(); if (e.shiftKey) faixa(); else um(); }; return t; } });
 
 // ---------- sidebar: drag the edge to resize, drag it far left or use the button to hide ----------
 const ALTO_TOPO = 60;   // the bar at the top, as in style.css
@@ -482,7 +488,7 @@ function desenharPastas(lista, montada, temImportados) {
   pastasAssin = assin;
   const dentro = lista.filter((p) => !p.off && !p.apagado).map((p) => ({ path: p.path, nome: p.path.slice(1), info: p.arquivos ? plural(p.arquivos, 'file') : 'Empty' }));
   if (temImportados) dentro.push({ path: '/Telegram', nome: 'Telegram', info: 'Imported' });
-  const fora = lista.filter((p) => p.off || p.apagado);
+  const fora = lista.filter((p) => (p.off || p.apagado) && !p.lixo);
 
   // tiles are kept and updated in place, so a new file count never interrupts a hover or a click
   const vivas = new Set(dentro.map((p) => p.path));
@@ -708,6 +714,8 @@ const temArquivos = (e) => !!e.dataTransfer && [...e.dataTransfer.types].include
 /** Where a drop would land: {p} a folder, {p: '/'} the drive page itself, null where nothing can be dropped. */
 function destinoDe(e) {
   if (!estado || !(estado.status === 'conectado' || estado.status === 'montado') || document.querySelector('dialog[open]')) return null;
+  const cesto = galeria.puxando() && e.target.closest && e.target.closest('[data-tela=lixo]');
+  if (cesto) return { p: 'bin:', el: cesto };
   const bloco = e.target.closest && e.target.closest('[data-pasta]');
   if (bloco) return recebe(bloco.dataset.pasta) ? { p: bloco.dataset.pasta, el: bloco } : null;
   if (telaAtual === 'pasta') return recebe(galeria.aberta()) ? { p: galeria.aberta() } : null;
@@ -718,13 +726,13 @@ function marcar(d) {
   if (d && d.el) d.el.classList.add('alvo');
   alvo = d;
   ver('soltar', !!d);
-  if (d) $('soltarTexto').textContent = d.p === '/' ? 'Drop to upload' : `${d.verbo || 'Upload'} to “${nomeDe(d.p)}”`;
+  if (d) $('soltarTexto').textContent = d.p === '/' ? 'Drop to upload' : d.p === 'bin:' ? 'Move to Bin' : `${d.verbo || 'Upload'} to “${nomeDe(d.p)}”`;
 }
 // the page is never replaced by a dropped file, wherever it lands
 addEventListener('dragover', (e) => {
   e.preventDefault();
   const nosso = galeria.puxando(); let d = temArquivos(e) || nosso ? destinoDe(e) : null;
-  if (nosso) { galeria.pairar(d && d.el ? d.p : null); if (d && (d.p === '/' || !galeria.cabe(d.p, e.altKey))) d = null; if (d) d.verbo = e.altKey ? 'Copy' : 'Move'; }
+  if (nosso) { galeria.pairar(d && d.el && d.p !== 'bin:' ? d.p : null); if (d && d.p !== 'bin:' && (d.p === '/' || !galeria.cabe(d.p, e.altKey))) d = null; if (d) d.verbo = e.altKey ? 'Copy' : 'Move'; }
   if (e.dataTransfer) e.dataTransfer.dropEffect = !d ? 'none' : nosso && !e.altKey ? 'move' : 'copy';
   if (JSON.stringify([d && d.p, d && d.verbo]) !== JSON.stringify([alvo && alvo.p, alvo && alvo.verbo]) || (d && alvo && d.el !== alvo.el)) marcar(d);
   // dragover repeats all the time; when it stops, the files have left the window
@@ -733,7 +741,7 @@ addEventListener('dragover', (e) => {
 addEventListener('dragleave', (e) => { if (!e.relatedTarget) { clearTimeout(fimArrasto); marcar(null); } });
 addEventListener('drop', async (e) => {
   e.preventDefault(); clearTimeout(fimArrasto);
-  if (galeria.puxando()) { const x = destinoDe(e), copia = e.altKey; marcar(null); if (x && x.p !== '/' && galeria.cabe(x.p, copia)) galeria.soltar(x.p, copia); return; }
+  if (galeria.puxando()) { const x = destinoDe(e), copia = e.altKey; marcar(null); if (x && x.p === 'bin:') return galeria.jogarFora(); if (x && x.p !== '/' && galeria.cabe(x.p, copia)) galeria.soltar(x.p, copia); return; }
   const d = temArquivos(e) ? destinoDe(e) : null;
   marcar(null);
   if (!d) return;

@@ -95,7 +95,7 @@ fun Home(folders: List<Folder>?) {
     LazyVerticalGrid(GridCells.Adaptive(104.dp), contentPadding = pad(), horizontalArrangement = Arrangement.spacedBy(10.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         item(span = { GridItemSpan(maxLineSpan) }) {
             val n = folders?.mapNotNull { it.count }?.sum()
-            Column { Title("Tele2Drive", when { !online -> "Connecting"; folders == null || folders.isEmpty() -> null; else -> "${folders.size} ${if (folders.size == 1) "folder" else "folders"}, ${files(n ?: 0)}" }) { Sync() }; Moving() }
+            Column { Title("Tele2Drive", when { !online -> "Connecting"; folders == null || folders.isEmpty() -> null; else -> "${folders.size} ${if (folders.size == 1) "folder" else "folders"}, ${files(n ?: 0)}" }) { Round(R.drawable.ic_delete, "Bin") { desk.nav.go(Screen.Bin) }; Sync() }; Moving() }
         }
         items(folders.orEmpty(), key = { it.id }) { f ->
             val menu = { desk.sheet = { FolderSheet(desk, f) } }
@@ -123,10 +123,8 @@ private fun FolderSheet(desk: Desk, f: Folder) {
     SheetRow(R.drawable.ic_upload, "Upload here") { go { desk.into = f; desk.adding = true } }
     if (f.count != 0) SheetRow(R.drawable.ic_download, "Save all to phone") { go { saveFolder(desk, f) } }
     SheetRow(R.drawable.ic_rename, "Rename") { go { desk.renaming = f } }
-    SheetRow(R.drawable.ic_delete, "Delete folder", danger = true) { go {
-        desk.ask = Ask("Delete “${f.title}”?", (if (f.count == 0) "The folder is" else "The folder and ${f.count?.let { if (it == 1) "its file" else "all $it files" } ?: "everything"} in it are") + " deleted from Telegram, this app and your Mac. This can't be undone.", "Delete", true) {
-            desk.app.scope.launch { desk.busy = "Deleting ${f.title.take(28)}"; try { desk.app.backend.deleteFolder(f.id); desk.message = "Folder deleted" } catch (e: Exception) { desk.message = e.message } finally { desk.busy = null } }
-        }
+    SheetRow(R.drawable.ic_delete, "Move to Bin", danger = true) { go {
+        toBin(desk, "“${f.title.take(28)}” moved to the Bin") { desk.app.backend.deleteFolder(f.id) }
     } }
 }
 
@@ -141,7 +139,7 @@ private fun FileSheet(desk: Desk, f: DriveFile, open: () -> Unit, select: () -> 
     SheetRow(R.drawable.ic_move, "Move to") { go { carry(desk, listOf(f), f.dir, emptyList(), true) } }
     SheetRow(R.drawable.ic_copy, "Copy to") { go { carry(desk, listOf(f), f.dir, emptyList(), false) } }
     SheetRow(R.drawable.ic_select, "Select") { go(select) }
-    SheetRow(R.drawable.ic_delete, "Delete", danger = true) { go { askDelete(desk, listOf(f)) {} } }
+    SheetRow(R.drawable.ic_delete, "Move to Bin", danger = true) { go { delete(desk, listOf(f)) } }
 }
 
 // ---------- inside a folder ----------
@@ -260,7 +258,7 @@ fun Inside(s: Screen.Inside) {
             share = { val l = chosen; leave(); send(desk, l, true) },
             save = { val l = chosen; leave(); saveAll(desk, l) },
             carry = { move -> carry(desk, chosen, s.dir, picked.filter { it.startsWith("d:") }.map { path(it.drop(2)) }, move) { leave() } },
-            delete = { askDelete(desk, chosen) { leave() } })
+            delete = { delete(desk, chosen, picked.filter { it.startsWith("d:") }.map { path(it.drop(2)) }); leave() })
     }
 }
 
@@ -290,10 +288,14 @@ fun work(desk: Desk, first: String, run: suspend () -> Unit) {
 fun saveAll(desk: Desk, list: List<DriveFile>) = desk.app.downloads.add(list)
 fun saveFolder(desk: Desk, f: Folder) = work(desk, "Looking in ${f.title.take(24)}") { desk.app.backend.reload(f.id); saveAll(desk, desk.app.backend.files(f.id).value.orEmpty()) }
 
-fun askDelete(desk: Desk, list: List<DriveFile>, after: () -> Unit) {
-    desk.ask = Ask(if (list.size == 1) "Delete this file?" else "Delete ${list.size} files?", "${if (list.size == 1) "It's" else "They're"} removed from Telegram, this app and your Mac. This can't be undone.", "Delete", true) {
-        desk.app.scope.launch { desk.busy = if (list.size == 1) "Deleting" else "Deleting ${list.size} files"; try { desk.app.backend.delete(list); desk.message = if (list.size == 1) "Deleted" else "${list.size} files deleted" } catch (e: Exception) { desk.message = e.message } finally { desk.busy = null } }
-        after()
+/** Into the Bin: no question, but a way back. */
+fun delete(desk: Desk, list: List<DriveFile>, dirs: List<String> = emptyList()) = toBin(desk, if (list.size == 1) "Moved to the Bin" else "${list.size} files moved to the Bin") { desk.app.backend.delete(list, dirs) }
+
+private fun toBin(desk: Desk, done: String, run: suspend () -> List<String>) {
+    desk.app.scope.launch {
+        desk.busy = "Moving to the Bin"
+        try { val k = run(); desk.say(done) { desk.app.scope.launch { desk.busy = "Putting back"; try { desk.app.backend.putBack(k); desk.message = "Put back" } catch (e: Exception) { desk.message = e.message } finally { desk.busy = null } } } }
+        catch (e: Exception) { desk.message = e.message } finally { desk.busy = null }
     }
 }
 
@@ -473,6 +475,59 @@ fun FreeUp() {
             // Android shows its own question before anything is deleted.
             val batch = sel.take(500); asked = batch.map { it.id }
             confirm.launch(IntentSenderRequest.Builder(MediaStore.createDeleteRequest(app.contentResolver, batch.map { it.uri }).intentSender).build())
+        }
+    }
+}
+
+// ---------- bin ----------
+@Composable
+fun Bin() {
+    val desk = LocalDesk.current
+    val app = desk.app
+    val all by app.backend.bin.collectAsStateWithLifecycle()
+    var picked by remember { mutableStateOf(setOf<String>()) }
+    val chosen = all.orEmpty().filter { it.id in picked }
+    val choosing = chosen.isNotEmpty()
+    BackHandler(choosing) { picked = emptySet() }
+    fun run(l: List<BinItem>, busy: String, done: String, what: suspend (List<String>) -> Unit) {
+        picked = emptySet()
+        app.scope.launch { desk.busy = busy; try { what(l.flatMap { it.keys }); desk.message = done } catch (e: Exception) { desk.message = e.message } finally { desk.busy = null } }
+    }
+    fun named(l: List<BinItem>) = if (l.size == 1) "“${l[0].name.take(40)}”" else "${l.size} items"
+    Box(Modifier.fillMaxSize()) {
+        LazyVerticalGrid(GridCells.Adaptive(104.dp), contentPadding = pad(), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            val wide: LazyGridItemSpanScope.() -> GridItemSpan = { GridItemSpan(maxLineSpan) }
+            item(span = wide) { Column {
+                if (choosing) Title("${chosen.size} selected", bytes(chosen.sumOf { it.bytes }).takeIf { chosen.any { it.bytes > 0 } }, close = { picked = emptySet() }) {
+                    Secondary(if (chosen.size == all?.size) "Select none" else "Select all", small = true) { picked = if (chosen.size == all?.size) emptySet() else all.orEmpty().map { it.id }.toSet() }
+                } else Title("Bin", all?.size?.takeIf { it > 0 }?.let { if (it == 1) "1 item" else "$it items" }, back = true) {
+                    if (!all.isNullOrEmpty()) Secondary("Empty Bin", small = true) {
+                        val l = all.orEmpty()
+                        desk.ask = Ask("Empty the Bin?", "${if (l.size == 1) "The item in it is" else "All ${l.size} items in it are"} deleted from Telegram for good. This can't be undone.", "Empty Bin", true) { run(l, "Emptying the Bin", "The Bin is empty", app.backend::deleteNow) }
+                    }
+                }
+                if (!all.isNullOrEmpty()) T("After 30 days, items here are deleted for good.", size = 14.sp, color = LocalPal.current.muted)
+            } }
+            items(all.orEmpty(), key = { it.id }) { b ->
+                val p = LocalPal.current; val f = b.file; val on = b.id in picked
+                Column(Modifier.fillMaxWidth().press(onClick = { picked = if (on) picked - b.id else picked + b.id }), horizontalAlignment = Alignment.CenterHorizontally) {
+                    Box(Modifier.fillMaxWidth().aspectRatio(1f).clip(RoundedCornerShape(12.dp)).background(p.group), Alignment.Center) {
+                        when { f == null -> FolderArt(Modifier.fillMaxWidth(.66f)); f.isImage || f.isVideo -> Thumb(app, f, Modifier.fillMaxSize()); else -> Sym(iconOf(f), Modifier.size(34.dp), p.accentText) }
+                        Marks(f?.isVideo == true, f?.duration ?: 0, choosing, on)
+                    }
+                    T(b.name, Modifier.padding(top = 6.dp, start = 2.dp, end = 2.dp), 13.5.sp, 500, lines = 1, middle = true)
+                    T(if (b.days == 0) "Today" else if (b.days == 1) "1 day left" else "${b.days} days left", size = 12.5.sp, color = if (b.days <= 3) p.danger else p.muted, lines = 1)
+                }
+            }
+            if (all == null) item(span = wide) { Box(Modifier.fillMaxWidth().padding(top = 90.dp), Alignment.Center) { Dots(size = 10.dp) } }
+            else if (all!!.isEmpty()) item(span = wide) { Column(Modifier.fillMaxWidth().padding(top = 130.dp), horizontalAlignment = Alignment.CenterHorizontally) { Sym(R.drawable.ic_delete, Modifier.size(46.dp), LocalPal.current.muted); T("The Bin is empty", Modifier.padding(top = 14.dp), 17.sp, 500, LocalPal.current.muted) } }
+        }
+        if (choosing) Row(Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(18.dp, 12.dp).widthIn(max = 420.dp).fillMaxWidth(), Arrangement.spacedBy(10.dp)) {
+            val l = chosen
+            Box(Modifier.weight(1f).glass(RoundedCornerShape(50), .86f)) { Secondary("Delete now", Modifier.fillMaxWidth(), danger = true) {
+                desk.ask = Ask("Delete ${named(l)} now?", "${if (l.size == 1) "It is" else "They are"} deleted from Telegram for good. This can't be undone.", "Delete now", true) { run(l, "Deleting", "Deleted", app.backend::deleteNow) }
+            } }
+            Primary("Put back", Modifier.weight(1f), R.drawable.ic_putback) { run(l, "Putting back", if (l.size == 1) "${named(l)} put back" else "${l.size} items put back", app.backend::putBack) }
         }
     }
 }

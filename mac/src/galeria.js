@@ -19,8 +19,8 @@ const tipoDe = (n) => (n.type === 'dir' ? 'pasta' : FOTO[ext(n.path)] ? 'foto' :
 
 class Galeria {
   /** @param {{index:()=>object, tg:()=>object, dir:()=>string, tmp:string}} o */
-  constructor({ index, tg, dir, tmp }) {
-    Object.assign(this, { index, tg, dir, tmp });
+  constructor({ index, tg, dir, tmp, lixo }) {
+    Object.assign(this, { index, tg, dir, tmp, lixo });
     this.fila = []; this.rodando = 0; this.pedidos = new Map();
   }
 
@@ -37,11 +37,14 @@ class Galeria {
     };
   }
 
+  /** What is in the Bin, with the kind of each file and a mark for its small picture. */
+  listarLixo() { return this.lixo().lista().map(({ path: p, mtime, size, ...x }) => (x.tipo === 'pasta' ? x : { ...x, tipo: tipoDe({ path: p }), v: this._chave({ path: p, mtime, size }).slice(0, 8) })); }
+
   _soma(p) { return this.index().list(p).reduce((n, c) => n + (c.type === 'dir' ? this._soma(c.path) : c.size || 0), 0); }
   _chave(n) { return crypto.createHash('sha1').update(`${n.path}|${n.mtime}|${n.size}`).digest('hex'); }
   _arquivo(p) {
-    const n = this.index().get(p);
-    if (!n || n.type !== 'file') throw Object.assign(new Error('not in the drive'), { status: 404 });
+    const n = p.startsWith('bin:') && this.lixo ? this.lixo().no(p.slice(4)) : this.index().get(p);   // small pictures of what is in the Bin
+    if (!n || (n.type && n.type !== 'file')) throw Object.assign(new Error('not in the drive'), { status: 404 });
     return n;
   }
 

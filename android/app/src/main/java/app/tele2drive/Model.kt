@@ -100,9 +100,15 @@ interface Backend {
     suspend fun sync(folderId: Long? = null) { if (folderId != null) reload(folderId) }
     suspend fun newFolder(title: String): Folder
     suspend fun renameFolder(folderId: Long, title: String)
-    /** Deletes the folder and everything in it, on Telegram too. */
-    suspend fun deleteFolder(folderId: Long)
-    suspend fun delete(files: List<DriveFile>)
+    /** Puts the folder and everything in it into the Bin. Returns what [putBack] needs to undo it. */
+    suspend fun deleteFolder(folderId: Long): List<String>
+    /** Into the Bin. What lies in one of [dirs] is kept together there as that folder. */
+    suspend fun delete(files: List<DriveFile>, dirs: List<String> = emptyList()): List<String>
+    /** What is in the Bin, newest first. Null until it was read. */
+    val bin: StateFlow<List<BinItem>?>
+    suspend fun putBack(keys: List<String>)
+    /** Deletes from Telegram for good. */
+    suspend fun deleteNow(keys: List<String>)
     /** Copies files inside Telegram, nothing is downloaded or uploaded. When moving, each original goes once its copy is confirmed. */
     suspend fun copy(list: List<Pair<DriveFile, Spot>>, to: Long, move: Boolean, done: (DriveFile, Long) -> Unit)
 

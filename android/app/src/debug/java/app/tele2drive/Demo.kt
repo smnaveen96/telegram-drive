@@ -58,14 +58,29 @@ class DemoBackend(private val app: App, mode: String, private val slow: Int = 1)
     override suspend fun signOut() { auth.value = Auth.NeedKey }
     override suspend fun newFolder(title: String) = Folder(next++.toLong(), title, 0).also { n -> delay(500); folders.value = (folders.value.orEmpty() + n).sortedBy { it.title } }
     override suspend fun renameFolder(folderId: Long, title: String) { delay(700); folders.value = folders.value?.map { if (it.id == folderId) it.copy(title = title) else it } }
-    override suspend fun deleteFolder(folderId: Long) { delay(700); folders.value = folders.value?.filter { it.id != folderId } }
-    override suspend fun delete(files: List<DriveFile>) { delay(300); files.groupBy { it.chatId }.forEach { (c, l) -> val k = l.map { it.key }; lists[c]?.let { it.value = it.value?.filter { f -> f.key !in k } } } }
+    private val gone = ArrayList<Triple<BinItem, List<DriveFile>, Folder?>>()
+    override val bin = MutableStateFlow<List<BinItem>?>(if (mode == "wait") null else emptyList())
+    private fun into(b: BinItem, l: List<DriveFile>, f: Folder?) { gone.add(0, Triple(b, l, f)); bin.value = gone.map { it.first } }
+    init { if (mode == "ready") files(1).value!!.takeLast(4).forEachIndexed { i, f -> into(BinItem(f.key, listOf(f.key), f.name, "Camera", f, 1, f.size, listOf(0, 2, 11, 24)[i], i.toLong()), listOf(f), null) } }
+    override suspend fun deleteFolder(folderId: Long): List<String> {
+        delay(700); val f = folders.value!!.first { it.id == folderId }; folders.value = folders.value?.filter { it.id != folderId }
+        into(BinItem("c$folderId:*", listOf("c$folderId:*"), f.title, "", null, f.count ?: 0, 0, 30, 99), emptyList(), f); return listOf("c$folderId:*")
+    }
+    override suspend fun putBack(keys: List<String>) {
+        delay(300)
+        gone.filter { it.first.keys.any(keys::contains) }.forEach { g -> gone -= g; g.second.groupBy { it.chatId }.forEach { (c, l) -> files(c).let { it.value = it.value.orEmpty() + l } }; g.third?.let { f -> folders.value = (folders.value.orEmpty() + f).sortedBy { it.title } } }
+        bin.value = gone.map { it.first }
+    }
+    override suspend fun deleteNow(keys: List<String>) { delay(300); gone.removeAll { it.first.keys.any(keys::contains) }; bin.value = gone.map { it.first } }
+    override suspend fun delete(files: List<DriveFile>, dirs: List<String>): List<String> { erase(files); for (d in dirs) { val l = files.filter { it.dir == d || it.dir.startsWith("$d/") }; into(BinItem("g" + next++, l.map { it.key }, d.substringAfterLast('/'), "", null, l.size, l.sumOf { it.size }, 30, 99), l, null) }
+        files.filter { f -> dirs.none { f.dir == it || f.dir.startsWith("$it/") } }.forEach { into(BinItem(it.key, listOf(it.key), it.name, it.dir, it, 1, it.size, 30, 99), listOf(it), null) }; return files.map { it.key } }
+    private suspend fun erase(files: List<DriveFile>) { delay(300); files.groupBy { it.chatId }.forEach { (c, l) -> val k = l.map { it.key }; lists[c]?.let { it.value = it.value?.filter { f -> f.key !in k } } } }
     override suspend fun copy(list: List<Pair<DriveFile, Spot>>, to: Long, move: Boolean, done: (DriveFile, Long) -> Unit) {
         for ((f, s) in list) {
             delay(150L * slow); val id = next++.toLong()
             files(to).let { it.value = listOf(f.copy(chatId = to, msgId = id, name = s.name, dir = s.dir)) + it.value.orEmpty() }
             folders.value = folders.value?.map { if (it.id == to) it.copy(count = (it.count ?: 0) + 1) else it }
-            if (move) delete(listOf(f)); done(f, id)
+            if (move) erase(listOf(f)); done(f, id)
         }
     }
     override suspend fun fetch(fileId: Int, priority: Int, onProgress: (Long) -> Unit): File { val got = content[fileId]; if (priority == 24 && got != null) for (n in 1..10) { delay(80L * slow); onProgress(got.length() * n / 10) }; delay((if (priority > 20) 500L else 60L) * slow); return content[fileId] ?: throw DriveError("Not found") }

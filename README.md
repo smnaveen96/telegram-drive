@@ -15,7 +15,7 @@ Free to use, not for sale. See [LICENSE](LICENSE).
 Get the newest files under [Releases](../../releases/latest).
 
 - **Mac (Apple silicon):** unpack the `-mac.zip` and move the app to Applications. The app isn't checked by Apple, so the first time you have to allow it in System Settings, under Privacy & Security.
-- **Android (64-bit):** get `Tele2Drive-1.7.0.apk` from [version 1.7](../../releases/tag/v1.7.0), open it and allow the install. Newer releases without an `.apk` only change the Mac app.
+- **Android (64-bit):** get the `.apk`, open it and allow the install.
 
 After that, both apps tell you when there is a new version.
 

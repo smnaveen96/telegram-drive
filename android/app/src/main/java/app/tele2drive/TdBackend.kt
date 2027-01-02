@@ -27,6 +27,7 @@ import kotlin.coroutines.resumeWithException
 
 private const val INDEX_NAME = "teledisco-indice.json"
 private const val MAIN_MARK = "#teledisco-v1"
+private const val MAIN_ABOUT = "Tele2Drive storage. Do not delete the messages here. $MAIN_MARK"
 private const val FOLDER_ABOUT = "Tele2Drive folder. Whatever you send here shows up in the folder on your computer. #teledisco-pasta"
 private const val SERVER_ID = 1L shl 20
 
@@ -57,6 +58,12 @@ class TdBackend(context: Context) : Backend {
     @Volatile private var index = MacIndex.EMPTY
     @Volatile private var ready = false
     private var indexJob: Job? = null
+    private val binFile = android.util.AtomicFile(File(context.filesDir, "bin.txt"))
+    private val inBin = BinState().apply { runCatching { load(binFile.readFully().decodeToString()) } }
+    private val binned = ConcurrentHashMap<String, DriveFile>()
+    private var binJob: Job? = null
+    private val binLock = kotlinx.coroutines.sync.Mutex()
+    override val bin = MutableStateFlow<List<BinItem>?>(null)
     private var showJob: Job? = null
 
     init {
@@ -116,6 +123,7 @@ class TdBackend(context: Context) : Backend {
             is TdApi.UpdateMessageContent -> raw[u.chatId]?.get(u.messageId)?.let { it.content = u.newContent; show(u.chatId) }
             is TdApi.UpdateDeleteMessages -> if (u.isPermanent && !u.fromCache) {
                 raw[u.chatId]?.let { m -> u.messageIds.forEach(m::remove); show(u.chatId) }
+                keysOf(u.chatId, u.messageIds.toList()).filter(inBin::isIn).let { if (it.isNotEmpty()) { inBin.gone(it); binSoon() } }
                 if (isFolder(u.chatId)) count(u.chatId)
             }
             is TdApi.UpdateFile -> watchers[u.file.id]?.forEach { it(u.file) }
@@ -177,6 +185,7 @@ class TdBackend(context: Context) : Backend {
         loading.values.forEach { it.cancel() }; loading.clear()
         sends.values.forEach { it.completeExceptionally(DriveError("You signed out.")) }; sends.clear()
         folders.value = null; me.value = ""; mainChat = 0; index = MacIndex.EMPTY
+        inBin.clear(); binned.clear(); bin.value = null; binFile.delete()
     }
 
     private suspend fun afterSignIn() {
@@ -192,9 +201,12 @@ class TdBackend(context: Context) : Backend {
         if (!ready) return
         findMain()
         loadIndex()
+        runCatching { readBin() }
         if (folders.value == null) folders.value = emptyList()
         showFolders()
         folders.value.orEmpty().forEach { count(it.id) }
+        showBin()
+        runCatching { emptyDue() }
     }
 
     // ---------- folders: private channels the person created, as on the Mac ----------
@@ -202,7 +214,9 @@ class TdBackend(context: Context) : Backend {
         val g = groups[c.superId] ?: return false
         return g.isChannel && g.status is TdApi.ChatMemberStatusCreator && g.usernames?.activeUsernames.isNullOrEmpty() && g.usernames?.editableUsername.isNullOrEmpty()
     }
-    private fun isFolder(chatId: Long) = chans[chatId]?.let { mine(it) && it.chatId != mainChat && it.superId !in index.hidden } == true
+    private fun isFolder(chatId: Long) = chans[chatId]?.let { mine(it) && it.chatId != mainChat && !inBin.isIn("c${it.superId}:*") && !hidden(it.superId) } == true
+    /** Taken out of the drive on the Mac. A list from before the folder was put back here doesn't count. */
+    private fun hidden(id: Long) = id in index.hidden && inBin.get("c$id:*").let { it == null || it.on || it.ev <= (index.folderNotes[id] ?: 0) }
 
     private suspend fun findMain() {
         chans.values.filter { it.title == "Tele2Drive" && mine(it) }.forEach { c ->
@@ -215,13 +229,13 @@ class TdBackend(context: Context) : Backend {
         if (folders.value == null) return
         synchronized(this) { if (showJob?.isActive == true) return; showJob = scope.launch { delay(250); showFolders() } }
     }
-    private fun showFolders() { folders.value = chans.values.filter { isFolder(it.chatId) }.map { Folder(it.chatId, it.title, counts[it.chatId]) }.sortedBy { it.title.lowercase() } }
+    private fun showFolders() { folders.value = chans.values.filter { isFolder(it.chatId) }.map { Folder(it.chatId, it.title, counts[it.chatId]?.let { n -> (n - inBin.count(it.superId)).coerceAtLeast(0) }) }.sortedBy { it.title.lowercase() } }
 
     private fun count(chatId: Long) = scope.launch {
         runCatching {
             counts[chatId] = listOf(TdApi.SearchMessagesFilterDocument(), TdApi.SearchMessagesFilterPhotoAndVideo(), TdApi.SearchMessagesFilterAudio())
                 .sumOf { ask(TdApi.GetChatMessageCount(chatId, null, it, false)).count }
-            showSoon()
+            showSoon(); if (!isFolder(chatId)) binSoon()
         }
     }
 
@@ -237,10 +251,10 @@ class TdBackend(context: Context) : Backend {
         ask(TdApi.SetChatTitle(folderId, title)); chans[folderId]?.title = title; showFolders()
     }
 
-    override suspend fun deleteFolder(folderId: Long) {
+    override suspend fun deleteFolder(folderId: Long): List<String> {
         if (!isFolder(folderId)) throw DriveError("This folder is no longer in the drive.") // only ever a private channel this person created
-        ask(TdApi.DeleteChat(folderId))
-        chans.remove(folderId); raw.remove(folderId); counts.remove(folderId); lists[folderId]?.value = emptyList(); showFolders()
+        val k = listOf("c${chans.getValue(folderId).superId}:*")
+        note(BinNote(true, k)); return k
     }
 
     // ---------- the Mac's list of names and subfolders ----------
@@ -253,7 +267,7 @@ class TdBackend(context: Context) : Backend {
             val f = fetch((doc.content as TdApi.MessageDocument).document.document.id, 20)
             index = withContext(Dispatchers.IO) { f.reader().buffered().use(MacIndex::parse) }
             runCatching { ask(TdApi.DeleteFile((doc.content as TdApi.MessageDocument).document.document.id)) }
-            raw.keys.forEach(::show); showSoon()
+            raw.keys.forEach(::show); showSoon(); binned.clear(); binSoon()
         }
     }
 
@@ -289,9 +303,10 @@ class TdBackend(context: Context) : Backend {
         kotlinx.coroutines.withTimeoutOrNull(60_000) {
             if (mainChat == 0L) findMain()
             loadIndex()
+            runCatching { readBin() }.onSuccess { runCatching { emptyDue() } }
             if (folderId != null) reload(folderId)
             chans.values.filter { isFolder(it.chatId) }.map { count(it.chatId) }.forEach { it.join() }
-            showFolders()
+            showFolders(); showBin()
         } ?: throw DriveError("Telegram is slow to answer. Try again in a moment.")
     }
 
@@ -299,12 +314,13 @@ class TdBackend(context: Context) : Backend {
         raw[m.chatId]?.let { it[m.id] = m; show(m.chatId) }
         if (m.chatId == mainChat && (m.content as? TdApi.MessageDocument)?.document?.fileName == INDEX_NAME && m.sendingState == null)
             synchronized(this) { indexJob?.cancel(); indexJob = scope.launch { delay(1500); loadIndex() } }
+        if (m.chatId == mainChat && m.sendingState == null) learn(listOf(m))
         if (m.sendingState == null && isFolder(m.chatId)) count(m.chatId)
     }
 
     private fun show(chatId: Long) {
         val m = raw[chatId] ?: return
-        lists.getOrPut(chatId) { MutableStateFlow(null) }.value = m.values.asSequence().filter { it.sendingState == null }.mapNotNull(::toFile).sortedWith(compareByDescending<DriveFile> { it.date }.thenByDescending { it.msgId }).toList()
+        lists.getOrPut(chatId) { MutableStateFlow(null) }.value = m.values.asSequence().filter { it.sendingState == null && !isBinned(chatId, it.id) }.mapNotNull(::toFile).sortedWith(compareByDescending<DriveFile> { it.date }.thenByDescending { it.msgId }).toList()
     }
 
     private fun toFile(m: TdApi.Message): DriveFile? {
@@ -338,12 +354,105 @@ class TdBackend(context: Context) : Backend {
     }
     private fun jpeg(t: TdApi.Thumbnail?) = t?.takeIf { it.format is TdApi.ThumbnailFormatJpeg || it.format is TdApi.ThumbnailFormatPng || it.format is TdApi.ThumbnailFormatWebp }?.file?.id ?: 0
 
-    override suspend fun delete(files: List<DriveFile>) {
-        files.groupBy { it.chatId }.forEach { (chat, l) -> l.map { it.msgId }.chunked(100).forEach { ids ->
-            ask(TdApi.DeleteMessages(chat, ids.toLongArray(), true))
-            raw[chat]?.let { m -> ids.forEach(m::remove); show(chat) }
-        } }
+    // ---------- the Bin ----------
+    private fun keysOf(chatId: Long, ids: List<Long>) = chans[chatId]?.superId?.let { s -> ids.map { "c$s:${it / SERVER_ID}" } }.orEmpty()
+    private fun isBinned(chatId: Long, msgId: Long) = keysOf(chatId, listOf(msgId)).any(inBin::isIn)
+    private fun chanOf(key: String): Chan? { val id = key.drop(1).substringBefore(':').toLongOrNull(); return chans.values.firstOrNull { it.superId == id && it.chatId != mainChat && mine(it) } }
+    private fun keepBin() { runCatching { binFile.startWrite().let { o -> try { o.write(inBin.save().encodeToByteArray()); binFile.finishWrite(o) } catch (e: Exception) { binFile.failWrite(o) } } } }
+    /** Telegram's clock, so a wrong clock on the phone never empties the Bin too early. */
+    private suspend fun serverTime() = (ask(TdApi.GetOption("unix_time")) as? TdApi.OptionValueInteger)?.value?.takeIf { it > 1_600_000_000 } ?: throw DriveError("No connection to Telegram right now.")
+
+    private fun learn(l: List<TdApi.Message>) {
+        var new = false
+        l.sortedBy { it.id }.forEach { m -> (m.content as? TdApi.MessageText)?.let { BinNote.parse(it.text.text) }?.let { if (inBin.apply(it, m.id / SERVER_ID, m.date.toLong())) new = true } }
+        if (new) { keepBin(); raw.keys.forEach(::show); if (folders.value != null) showFolders(); binSoon() }
     }
+
+    /** Reads the notes written since last time, by the Mac too. */
+    private suspend fun readBin() {
+        if (mainChat == 0L) return
+        val got = ArrayList<TdApi.Message>(); val since = inBin.read; var top = since
+        if (since == 0L) {
+            var from = 0L
+            while (true) { val p = ask(TdApi.SearchChatMessages(mainChat, null, BIN_MARK, null, from, 0, 100, TdApi.SearchMessagesFilterEmpty())); got += p.messages.filterNotNull(); from = p.nextFromMessageId; if (from == 0L) break }
+        }
+        var from = 0L; var n = 0
+        while (true) {
+            val page = ask(TdApi.GetChatHistory(mainChat, from, 0, 100, false)).messages.filterNotNull()
+            if (page.isEmpty()) break
+            got += page; n += page.size; top = maxOf(top, page.maxOf { if (it.sendingState == null) it.id / SERVER_ID else 0 }); from = page.minOf { it.id }
+            if (from / SERVER_ID <= since || since == 0L && n >= 200) break
+        }
+        learn(got.filter { it.sendingState == null })
+        if (top > since) { inBin.read = top; keepBin() }
+    }
+
+    /** Writes a note and waits until Telegram has it. [arrived] has taken it in by then. */
+    private suspend fun note(n: BinNote) = withContext(NonCancellable) {
+        if (!ready || !online.value) throw DriveError("No connection to Telegram right now.")
+        if (mainChat == 0L) mainFor()
+        for (t in n.texts()) {
+            val m = ask(TdApi.SendMessage().apply { chatId = mainChat; options = TdApi.MessageSendOptions().apply { disableNotification = true; fromBackground = true }; inputMessageContent = TdApi.InputMessageText(TdApi.FormattedText(t, emptyArray()), TdApi.LinkPreviewOptions().apply { isDisabled = true }, false) })
+            sends.getOrPut(m.id) { CompletableDeferred() }
+            kotlinx.coroutines.withTimeoutOrNull(60_000) { follow(m) {} } ?: throw DriveError("Telegram is slow to answer. Try again in a moment.")
+        }
+    }
+    /** The main channel holds the Mac's list and these notes. Without a Mac so far, the phone makes it. */
+    private suspend fun mainFor() {
+        findMain()
+        if (mainChat != 0L) return
+        for (c in chans.values.filter { it.title == "Tele2Drive" && mine(it) }) ask(TdApi.GetSupergroupFullInfo(c.superId)) // can't be read right now: then don't make a second one
+        val c = ask(TdApi.CreateNewSupergroupChat("Tele2Drive", false, true, MAIN_ABOUT, null, 0, false))
+        chans[c.id] = Chan(c.id, (c.type as TdApi.ChatTypeSupergroup).supergroupId, c.title); mainChat = c.id; showFolders()
+    }
+
+    private fun binSoon() = synchronized(this) { binJob?.cancel(); binJob = scope.launch { delay(200); runCatching { showBin() } } }
+    private suspend fun showBin() {
+        if (!ready) return
+        val inside = inBin.inside()
+        binned.keys.filter { it !in inside }.forEach(binned::remove)
+        val gone = ArrayList<String>()
+        inside.keys.filter { !it.endsWith("*") && !binned.containsKey(it) }.groupBy(::chanOf).forEach { (c, keys) ->
+            if (c != null) keys.chunked(100).forEach { l ->
+                val m = ask(TdApi.GetMessages(c.chatId, l.map { it.substringAfter(':').toLong() * SERVER_ID }.toLongArray())).messages
+                l.forEachIndexed { i, k -> val x = m.getOrNull(i); if (x == null) gone += k else toFile(x)?.let { binned[k] = it } }
+            }
+        }
+        if (gone.isNotEmpty()) { inBin.gone(gone); keepBin(); showSoon() }
+        bin.value = binItems(inBin.inside(), binned, serverTime(), { id -> chanOf("c$id:*")?.title }, { id -> chanOf("c$id:*")?.let { c -> counts[c.chatId]?.minus(inBin.count(id)) ?: 0.also { count(c.chatId) } } ?: 0 })
+    }
+
+    override suspend fun delete(files: List<DriveFile>, dirs: List<String>): List<String> {
+        val left = files.toMutableSet(); val all = ArrayList<String>()
+        for (d in dirs.sortedBy { it.length }) {
+            val l = left.filter { it.dir == d || it.dir.startsWith("$d/") }; if (l.isEmpty()) continue
+            left -= l.toSet()
+            val k = l.groupBy { it.chatId }.flatMap { (c, x) -> keysOf(c, x.map { it.msgId }) }
+            note(BinNote(true, k, java.util.UUID.randomUUID().toString().take(8), d)); all += k
+        }
+        val k = left.groupBy { it.chatId }.flatMap { (c, x) -> keysOf(c, x.map { it.msgId }) }
+        if (k.isNotEmpty()) { note(BinNote(true, k)); all += k }
+        return all
+    }
+
+    override suspend fun putBack(keys: List<String>) { keys.filter(inBin::isIn).let { if (it.isEmpty()) throw DriveError("This is no longer in the Bin."); note(BinNote(false, it)) }; showBin() }
+
+    override suspend fun deleteNow(keys: List<String>) = binLock.lock().let { try {
+        for (k in keys.filter { it.endsWith(":*") && inBin.isIn(it) }) chanOf(k)?.let { c -> // only ever a private channel this person created
+            ask(TdApi.DeleteChat(c.chatId)); inBin.goneChannel(c.superId)
+            chans.remove(c.chatId); raw.remove(c.chatId); counts.remove(c.chatId); lists[c.chatId]?.value = emptyList()
+        }
+        keys.filter { !it.endsWith(":*") && inBin.isIn(it) }.groupBy(::chanOf).forEach { (c, l) -> if (c != null) {
+            erase(c.chatId, l.map { it.substringAfter(':').toLong() * SERVER_ID }); inBin.gone(l)
+        } }
+    } finally { binLock.unlock(); keepBin(); showFolders(); showBin() } }
+
+    private suspend fun emptyDue() {
+        val now = serverTime(); inBin.tidy(now)
+        inBin.due(now).let { if (it.isNotEmpty()) deleteNow(it) }
+    }
+
+    private suspend fun erase(chat: Long, ids: List<Long>) = ids.chunked(100).forEach { l -> ask(TdApi.DeleteMessages(chat, l.toLongArray(), true)); raw[chat]?.let { m -> l.forEach(m::remove); show(chat) } }
 
     private fun fileIn(c: TdApi.MessageContent): TdApi.File? = when (c) { is TdApi.MessageDocument -> c.document.document; is TdApi.MessageVideo -> c.video.video; is TdApi.MessageAnimation -> c.animation.animation; is TdApi.MessageAudio -> c.audio.audio; is TdApi.MessagePhoto -> c.photo.sizes.maxByOrNull { it.width * it.height }?.photo; else -> null }
     /** The name Telegram itself keeps with the file; without one it has to go into the note. */
@@ -370,7 +479,7 @@ class TdBackend(context: Context) : Backend {
                 rest = withContext(NonCancellable) {
                     val got = try { copyStep(rest, to) } catch (e: DriveError) { rest.map { it to Result.failure(e) } }
                     val good = got.mapNotNull { (m, r) -> r.getOrNull()?.let { m.file to it } }
-                    if (move && good.isNotEmpty()) delete(good.map { it.first })
+                    if (move) good.groupBy({ it.first.chatId }, { it.first.msgId }).forEach { (c, ids) -> erase(c, ids) } // the file lives on as its copy
                     good.forEach { (f, id) -> done(f, id) }
                     val bad = got.filter { it.second.isFailure }
                     pause = bad.maxOfOrNull { (it.second.exceptionOrNull() as? DriveError)?.retryAfter ?: 0 } ?: 0
@@ -483,6 +592,7 @@ class TdBackend(context: Context) : Backend {
     }
 
     override suspend fun isStored(chatId: Long, msgId: Long, size: Long): Boolean {
+        if (isBinned(chatId, msgId) || chans[chatId]?.let { inBin.isIn("c${it.superId}:*") } == true) return false // it may be gone soon
         val m = try { ask(TdApi.GetMessage(chatId, msgId)) } catch (_: DriveError) { return false }
         val f = (m.content as? TdApi.MessageDocument)?.document?.document ?: return false
         return m.sendingState == null && f.size == size && !f.remote.id.isNullOrEmpty()

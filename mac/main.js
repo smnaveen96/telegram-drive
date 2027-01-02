@@ -352,7 +352,7 @@ app.whenReady().then(async () => {
     log: (line) => { console.log(line); registrar(line); },
     onState: (s) => { send('estado', s); updateTray(s); },
   });
-  galeria = new Galeria({ index: () => engine.index, tg: () => engine.tg, dir: () => engine._pastaMinis(), tmp: path.join(app.getPath('temp'), 'tele2drive-fotos') });
+  galeria = new Galeria({ index: () => engine.index, tg: () => engine.tg, dir: () => engine._pastaMinis(), tmp: path.join(app.getPath('temp'), 'tele2drive-fotos'), lixo: () => engine.lixeira });
   protocol.handle('drive', (r) => galeria.atender(r));
   // depois de qualquer login (QR, telefone ou reconexão) monta a unidade sozinho
   engine.onLoggedIn = () => { if (config.autoMount !== false) autoMount(); };
@@ -484,6 +484,10 @@ ipcMain.handle('baixarItens', wrap(async (caminhos) => { const r = await engine.
 ipcMain.handle('mostrarBaixado', wrap(() => { if (engine.baixas.ultimo) shell.showItemInFolder(engine.baixas.ultimo); return true; }));
 ipcMain.handle('listarDestinos', wrap(() => engine.itens.destinos()));
 ipcMain.handle('apagarItens', wrap((caminhos) => engine.itens.apagar(caminhos)));
+ipcMain.handle('listarLixo', wrap(() => galeria.listarLixo()));
+ipcMain.handle('voltarDoLixo', wrap((ids) => engine.lixeira.voltar(ids)));
+ipcMain.handle('apagarDoLixo', wrap((ids) => engine._serial(() => engine.lixeira.apagar(ids))));
+ipcMain.handle('esvaziarLixo', wrap(() => engine._serial(() => engine.lixeira.esvaziar())));
 ipcMain.handle('moverItens', wrap((caminhos, destino) => engine.itens.mover(caminhos, destino)));
 ipcMain.handle('renomearItem', wrap((p, nome) => engine.itens.renomear(p, nomeDePasta(nome))));
 // in line with the folder check, which would otherwise take the fresh copies for files sent by the phone

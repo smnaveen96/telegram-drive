@@ -14,8 +14,8 @@ android {
         applicationId = "app.tele2drive"
         minSdk = 31
         targetSdk = 35
-        versionCode = (findProperty("testCode") as String?)?.toInt() ?: 8
-        versionName = (findProperty("testName") as String?) ?: "1.7"
+        versionCode = (findProperty("testCode") as String?)?.toInt() ?: 9
+        versionName = (findProperty("testName") as String?) ?: "1.8.0"
         ndk { abiFilters += "arm64-v8a" }
     }
     signingConfigs {

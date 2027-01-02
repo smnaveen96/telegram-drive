@@ -360,6 +360,33 @@ class TelegramStorage {
     await this.client.invoke(new Api.channels.EditTitle({ channel: new Api.InputChannel({ channelId: bigInt(ref.id), accessHash: bigInt(ref.hash || 0) }), title: String(titulo).slice(0, 128) }));
   }
 
+  /** Deletes a folder's channel with everything in it. Only ever called for one of the drive's own folders. */
+  async apagarCanal(ref) {
+    try { await this.floodWait.run('channels.DeleteChannel', () => this.client.invoke(new Api.channels.DeleteChannel({ channel: new Api.InputChannel({ channelId: bigInt(ref.id), accessHash: bigInt(ref.hash || 0) }) }))); }
+    catch (e) { if (!/CHANNEL_INVALID|CHANNEL_PRIVATE/.test(e.errorMessage || '')) throw e; }   // already gone
+  }
+
+  // ---------- the Bin's notes, in the main channel ----------
+  /** Telegram's clock, so a wrong clock on this Mac never empties the Bin too early. */
+  agora() { const s = this.client && this.client._sender && this.client._sender._state; return Date.now() + ((s && s.timeOffset) || 0) * 1000; }
+  async escreverNota(texto) {
+    const m = await this.floodWait.run('messages.SendMessage', () => this.client.sendMessage(this.peer, { message: texto, parseMode: false, silent: true, linkPreview: false }));
+    return { id: m.id, at: m.date * 1000 };
+  }
+  /** Notes newer than `desde`. The first time Telegram's search finds them, so a large old channel isn't read through. */
+  async lerNotas(desde, marca) {
+    const notas = new Map(); let ate = desde;
+    const ver = (m) => { if (!m) return; ate = Math.max(ate, m.id); if (!m.media && m.message && m.message.includes(marca)) notas.set(m.id, { id: m.id, at: m.date * 1000, texto: m.message }); };
+    if (!desde) for await (const m of this.client.iterMessages(this.peer, { search: marca, waitTime: 1 })) ver(m);
+    for await (const m of this.client.iterMessages(this.peer, desde ? { minId: desde, waitTime: 1 } : { limit: 200, waitTime: 1 })) ver(m);
+    return { notas: [...notas.values()], ate };
+  }
+  async notasVelhas(marca, dias) {
+    const l = [], antes = Math.floor(this.agora() / 1000) - dias * 86400;
+    for await (const m of this.client.iterMessages(this.peer, { search: marca, offsetDate: antes, limit: 500, waitTime: 1 })) if (m && !m.media && m.date < antes) l.push({ id: m.id, texto: m.message || '' });
+    return l;
+  }
+
   /** Encaminha mensagens (sem reenviar o arquivo). Retorna os novos ids na mesma ordem. */
   async encaminhar(deRef, ids, paraRef) {
     const r = await this.floodWait.run('messages.ForwardMessages', () => this.client.forwardMessages(this._peerDe(paraRef), { messages: ids, fromPeer: deRef ? this._peerDe(deRef) : this.peer, dropAuthor: true, silent: true }));

@@ -27,8 +27,11 @@ class UploadsTest {
         override suspend fun isStored(chatId: Long, msgId: Long, size: Long) = !wrongSize && r.messages[msgId]?.size == size
         override suspend fun useKey(id: Int, hash: String) {} ; override suspend fun sendPhone(phone: String) {} ; override suspend fun sendCode(code: String) {} ; override suspend fun resendCode() {} ; override suspend fun sendPassword(password: String) {} ; override suspend fun signOut() {}
         override fun files(folderId: Long) = MutableStateFlow<List<DriveFile>?>(null); override suspend fun reload(folderId: Long) {} ; override suspend fun newFolder(title: String) = Folder(1, title); override suspend fun renameFolder(folderId: Long, title: String) {}
-        override suspend fun deleteFolder(folderId: Long) {}
-        override suspend fun delete(files: List<DriveFile>) {}
+        override suspend fun deleteFolder(folderId: Long) = emptyList<String>()
+        override suspend fun delete(files: List<DriveFile>, dirs: List<String>) = emptyList<String>()
+        override val bin = MutableStateFlow<List<BinItem>?>(null)
+        override suspend fun putBack(keys: List<String>) {}
+        override suspend fun deleteNow(keys: List<String>) {}
         override suspend fun copy(list: List<Pair<DriveFile, Spot>>, to: Long, move: Boolean, done: (DriveFile, Long) -> Unit) = Unit
         override suspend fun fetch(fileId: Int, priority: Int, onProgress: (Long) -> Unit) = File(""); override suspend fun fetchRange(fileId: Int, offset: Long, length: Long) = File(""); override suspend fun clearCache() {} ; override suspend fun cacheSize() = 0L
     }

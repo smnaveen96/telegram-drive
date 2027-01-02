@@ -6,6 +6,7 @@
 //  2) mescla o índice entre computadores (merge de 3 vias: base, local, remoto).
 const path = require('path');
 const { keyOf } = require('./index-store');
+const { mesclarLixo } = require('./lixeira');
 
 const PASTA_RAIZ = '/Telegram';
 
@@ -134,6 +135,7 @@ function mesclarMeta(base, local, remoto) {
   out.sync = { ...(remoto?.sync || {}), ...(local?.sync || {}), chats };
   // chave de criptografia: vale a mais nova (troca de senha feita em outro PC)
   if (local?.cifra || remoto?.cifra) out.cifra = (local?.cifra?.at || 0) >= (remoto?.cifra?.at || 0) ? (local?.cifra || remoto.cifra) : remoto.cifra;
+  if (local?.lixo || remoto?.lixo) { out.lixo = mesclarLixo(local?.lixo, remoto?.lixo); out.lixoAte = Math.max(local?.lixoAte || 0, remoto?.lixoAte || 0); }
   // pastas = canais: junta por canal (a mais recente vence; lastId = maior)
   const porCanal = new Map();
   for (const lado of [base?.pastas, remoto?.pastas, local?.pastas]) {
@@ -151,6 +153,7 @@ function mesclarMeta(base, local, remoto) {
   return out;
 }
 
+const ordenado = (o) => JSON.stringify(Object.entries(o || {}).sort(([a], [b]) => (a < b ? -1 : 1)));
 const TOMBSTONE_TTL_MS = 30 * 24 * 3600 * 1000;
 
 /** Merge de 3 vias dos índices (JSON de IndexStore.toJSON). Retorna {json, igualAoRemoto}. */
@@ -185,7 +188,7 @@ function mesclarIndices(base, local, remoto) {
   else delete meta.tombstones;
   const nodes = [...out.values()];
   let igual = nodes.length === R.size && nodes.every((n) => assinatura(R.get(keyOf(n.path))) === assinatura(n));
-  if (igual) igual = JSON.stringify(meta.sync?.chats || {}) === JSON.stringify(remoto?.meta?.sync?.chats || {}) && JSON.stringify(meta.pastas || {}) === JSON.stringify(remoto?.meta?.pastas || {}) && JSON.stringify(meta.cifra || null) === JSON.stringify(remoto?.meta?.cifra || null) && JSON.stringify(meta.tombstones || {}) === JSON.stringify(remoto?.meta?.tombstones || {});
+  if (igual) igual = JSON.stringify(meta.sync?.chats || {}) === JSON.stringify(remoto?.meta?.sync?.chats || {}) && JSON.stringify(meta.pastas || {}) === JSON.stringify(remoto?.meta?.pastas || {}) && ordenado(meta.lixo) === ordenado(remoto?.meta?.lixo) && JSON.stringify(meta.cifra || null) === JSON.stringify(remoto?.meta?.cifra || null) && JSON.stringify(meta.tombstones || {}) === JSON.stringify(remoto?.meta?.tombstones || {});
   return {
     json: { app: 'xerife-teledisco', version: 1, rev: Math.max(local?.rev || 0, remoto?.rev || 0) + (igual ? 0 : 1), nodes, meta },
     igualAoRemoto: igual,

@@ -1,6 +1,6 @@
 {
   "name": "tele2drive",
-  "version": "1.7.6",
+  "version": "1.8.0",
   "description": "Tele2Drive - use Telegram as an unlimited drive on Windows",
   "main": "main.js",
   "author": "dimzfrantic",
@@ -10,7 +10,7 @@
   "private": true,
   "scripts": {
     "start": "electron .",
-    "test": "node test/test-envio-cifra.js && node test/test-sync.js && node test/test-pastas.js && node test/test-login-cache.js && node test/test-icones.js && node test/test-parent-folder.js && node test/test-atualizacao.js && node test/test-flood-wait.js && node test/test-cache-cleanup.js && node test/test-pastas-retry.js && node test/test-pastas-scan.js && node test/test-cancel.js && node test/test-bigfile.js && node test/test-drive.js && node test/test-drive-name.js && node test/test-envios.js && node test/test-itens.js && node test/test-encaminhar.js && node test/test-atualizar-mac.js",
+    "test": "node test/test-envio-cifra.js && node test/test-sync.js && node test/test-pastas.js && node test/test-login-cache.js && node test/test-icones.js && node test/test-parent-folder.js && node test/test-atualizacao.js && node test/test-flood-wait.js && node test/test-cache-cleanup.js && node test/test-pastas-retry.js && node test/test-pastas-scan.js && node test/test-cancel.js && node test/test-bigfile.js && node test/test-drive.js && node test/test-drive-name.js && node test/test-envios.js && node test/test-itens.js && node test/test-lixeira.js && node test/test-encaminhar.js && node test/test-atualizar-mac.js",
     "test:ui": "electron build/verify-login-flow.js && electron build/verify-update-banner.js",
     "dist": "npm run dist:personal && npm run dist:public",
     "dist:mac": "electron-builder --mac dmg zip --arm64",

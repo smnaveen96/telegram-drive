@@ -61,6 +61,7 @@ class Pastas {
       const antiga = this.mapa()[k];
       if (antiga && antiga.off) { // a pasta voltou: reaproveita o canal antigo
         antiga.off = false; antiga.at = Date.now(); antiga.lastId = 0;
+        if (this.e.lixeira) this.e.lixeira.pastaVoltou(antiga.ref.id);
         this.index.changed();
         this.log(`Folder "${baseOf(top)}" linked again to channel "${antiga.title}".`);
         return antiga;
@@ -273,6 +274,8 @@ class Pastas {
         continue;
       }
       if (chats['c' + c.id] && chats['c' + c.id].on) continue; // já vem pela aba Sincronizar (\Telegram)
+      const lixo = this.e.lixeira && this.e.lixeira.dentro(`c${c.id}:*`) && this.e.lixeira.mapa()[`c${c.id}:*`];
+      if (lixo) { if (!lixo.ref) { lixo.ref = { type: 'channel', id: String(c.id), hash: String(c.hash) }; lixo.titulo = c.title; this.index.changed(); } continue; }   // deleted on the phone before this Mac knew it
       let p = '/' + nomeSeguro(c.title, 'Channel');
       const existente = this.index.get(p);
       if (existente && existente.type !== 'dir') continue;
@@ -296,6 +299,7 @@ class Pastas {
       }
       if (this.index.get(e.path)) this.index.remove(e.path);
       delete this.mapa()[chave];
+      if (this.e.lixeira) this.e.lixeira.canalSumiu(e.ref.id);
       this.index.changed();
       this.log(`The channel "${e.title}" was deleted on Telegram: removed from the folder list.`);
     }
@@ -325,6 +329,10 @@ class Pastas {
           const orig = norm(legenda.slice(2).trim());
           const rel = orig.split('/').slice(2).join('/');
           if (rel) destino = `${e.path}/${rel.split('/').map((s) => nomeSeguro(s)).join('/')}`;
+        }
+        {
+          const pt = { msgId: msg.id, size: info.size, chat: e.ref, dono: true }; if (info.thumb) pt.thumb = info.thumb;
+          if (this.e.lixeira && this.e.lixeira.reter(ck + ':' + msg.id, { path: destino, size: info.size, parts: [pt], mtime: (msg.date || 0) * 1000 || Date.now() })) { conhecidas.add(ck + ':' + msg.id); continue; }
         }
         const dir = parentOf(destino);
         const dn = this.index.get(dir);
@@ -400,6 +408,7 @@ class Pastas {
     let p = e.path;
     if (this.index.get(p) && this.entrada(p) !== e) throw new Error(`Another folder ${p} already exists. Rename it first.`);
     e.off = false; e.lastId = 0; e.at = Date.now();
+    if (this.e.lixeira) this.e.lixeira.pastaVoltou(e.ref.id);
     this.index.clearTombstonesPrefix(p);
     this.index.mkdirp(p, true);
     this.index.changed();
@@ -410,7 +419,7 @@ class Pastas {
     return Object.entries(this.mapa()).map(([k, e]) => {
       let arquivos = 0;
       if (!e.off) for (const n of this.index.nodes.values()) if (n.type === 'file' && keyOf(n.path).startsWith(k + '/')) arquivos++;
-      return { chave: k, path: e.path, title: e.title, off: !!e.off, apagado: !!e.apagado, arquivos };
+      return { chave: k, path: e.path, title: e.title, off: !!e.off, lixo: !!(this.e.lixeira && this.e.lixeira.dentro(`c${e.ref.id}:*`)), apagado: !!e.apagado, arquivos };
     }).sort((a, b) => a.path.localeCompare(b.path, 'pt-BR'));
   }
 }

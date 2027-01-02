@@ -119,8 +119,8 @@ export function criarGaleria({ $, ver, chamar, fmt, plural, abrirPagina, desliza
       v.currentTime = vez > 3 ? melhor[1] : momentos()[vez];
     };
   }
-  function capa(i) {
-    const c = el('span', 'capa'), t = tique(i);
+  function capa(i, t = tique(i)) {
+    const c = el('span', 'capa');
     const semFoto = () => { c.replaceChildren(el('span', 'sym s-doc'), el('i', '', (i.nome.match(/\.([^.]{1,5})$/) || [, 'file'])[1])); c.append(t); c.classList.add('papel'); };
     if (i.tipo === 'arquivo') { semFoto(); return c; }
     const im = new Image(); im.alt = ''; im.loading = 'lazy'; im.decoding = 'async'; im.draggable = false;
@@ -186,14 +186,19 @@ export function criarGaleria({ $, ver, chamar, fmt, plural, abrirPagina, desliza
     const r = await chamar(botao || null, 'baixarItens', l.map((i) => i.path));
     if (r) { toast(r.novos ? `Downloading ${plural(r.novos, 'file')} to your Downloads folder.` : 'Saved to your Downloads folder.'); pronto(l); }
   }
+  let apagando = false;
   async function apagar(l, botao) {
-    if (!await perguntar({ titulo: `Delete ${oque(l)}?`, texto: `${l.length > 1 ? 'They are' : l[0].tipo === 'pasta' ? 'The folder and everything in it are' : 'It is'} deleted from Telegram, your phone and this Mac. This can’t be undone.`, sim: 'Delete', perigo: true })) return;
+    if (apagando || !l[0]) return;   // the key held down takes one, not all
+    apagando = true; try { await jogar(l, botao); } finally { apagando = false; }
+  }
+  async function jogar(l, botao) {
     const indo = l.map((i) => $('itens').querySelector(`[data-p="${CSS.escape(i.path)}"]`)).filter(Boolean);
     indo.forEach((b) => b.classList.add('indo'));
     const r = await chamar(botao || null, 'apagarItens', l.map((i) => i.path));
     indo.forEach((b) => b.classList.remove('indo'));
-    if (r) { pronto(l); toast(`${plural(r.apagados, 'item')} deleted.`); await atualizar(); }
+    if (r) { pronto(l); const lixo = r.lixo || []; toast(lixo.length ? `${oque(l)} moved to the Bin.` : `${plural(r.apagados, 'item')} deleted.`, false, lixo.length ? ['Undo', () => devolver(lixo)] : undefined); await atualizar(); }
   }
+  async function devolver(ids) { if (await chamar(null, 'voltarDoLixo', ids)) { await atualizar(); toast('Put back.'); } }
   /** Moves or copies to a folder, however it was asked for: the menu, the keys or the mouse. */
   async function levar(caminhos, p, copia, botao) {
     const r = await chamar(botao || null, copia ? 'copiarItens' : 'moverItens', caminhos, p); if (!r) return false;
@@ -242,7 +247,7 @@ export function criarGaleria({ $, ver, chamar, fmt, plural, abrirPagina, desliza
       !importada() && ['move', 'Move to…', () => mover(l)],
       ['copy', 'Copy to…', () => mover(l, null, true)],
       ['copy', 'Copy', () => copiar(l)],
-      !importada() && ['trash', um ? 'Delete…' : `Delete ${oque(l)}…`, () => apagar(l), true],
+      !importada() && ['trash', um ? 'Move to Bin' : `Move ${oque(l)} to Bin`, () => apagar(l), true],
     ], e.clientX, e.clientY, () => q.classList.remove('mirado'));
   }
   function menuDaqui(x, y) {
@@ -405,5 +410,5 @@ export function criarGaleria({ $, ver, chamar, fmt, plural, abrirPagina, desliza
 
   /** Two fingers in the viewer go through the photos; back from the first one leads to the folder. */
   const pelasFotos = { pode: (d) => d < 0 || no < fotos().length - 1, virar: (d) => (no + d < 0 ? fecharFoto() : passo(d)) };
-  return { abrir, atualizar, sair, baixar, espera, subir, pelasFotos, cabe, pairar, soltar, puxando: () => !!puxando, desenhados: () => feitos, aberta: () => caminho };
+  return { capa, desenho, jogarFora: () => { const x = puxando; fimDePuxar(); if (x) apagar(x.l.map((p) => itens.find((i) => i.path === p)).filter(Boolean)); }, abrir, atualizar, sair, baixar, espera, subir, pelasFotos, cabe, pairar, soltar, puxando: () => !!puxando, desenhados: () => feitos, aberta: () => caminho };
 }

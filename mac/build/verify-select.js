@@ -19,7 +19,7 @@ const PASSOS = `(async () => {
   const responde = async (sim) => { await w(80); $(sim ? 'pergSim' : 'pergNao').click(); await w(80); };
   const visivel = (id) => !!$(id) && !$(id).classList.contains('oculto');
   api.__setResposta('listarPasta', { ok: true, data: { path: '/Camera', itens: ITENS } });
-  api.__setResposta('baixarItens', { ok: true, data: { novos: 3, bytes: 9 } }); api.__setResposta('apagarItens', { ok: true, data: { apagados: 2 } }); api.__setResposta('moverItens', { ok: true, data: { movidos: 1 } });
+  api.__setResposta('baixarItens', { ok: true, data: { novos: 3, bytes: 9 } }); api.__setResposta('apagarItens', { ok: true, data: { apagados: 2, lixo: ['c1:5', 'c1:6'] } }); api.__setResposta('moverItens', { ok: true, data: { movidos: 1 } });
   api.__setResposta('listarDestinos', { ok: true, data: ['/Camera', '/Camera/Trip', '/Music', '/Work'] });
   ok('opening screen is gone', !visivel('inicio')); M.render({ ...S, activity: [] });
   document.querySelector('.tile').dispatchEvent(new MouseEvent('dblclick', { bubbles: true })); await w(120);
@@ -42,15 +42,15 @@ const PASSOS = `(async () => {
   clica(peca('IMG_1.jpg'), { metaKey: true }); clica(peca('Bill.pdf'), { metaKey: true });
   await pede('Download', () => $('selBaixar').click(), 'baixarItens', (a) => a[0].length === 2 && a[0].includes('/Camera/Bill.pdf')); ok('download lets go and says so', sel() === 0 && /Downloading 3 files/.test($('toast').textContent));
   clica(peca('IMG_1.jpg'), { metaKey: true }); clica(peca('IMG_2.jpg'), { metaKey: true });
-  api.__limparChamadas(); $('selApagar').click(); await responde(false); await w(400); ok('Delete asks first', !api.__chamadas().some((c) => c.canal === 'apagarItens') && sel() === 2);
-  await pede('Delete', async () => { $('selApagar').click(); await responde(true); }, 'apagarItens', (a) => a[0].length === 2); await w(80); ok('after deleting nothing is chosen', sel() === 0);
+  await pede('Delete', () => $('selApagar').click(), 'apagarItens', (a) => a[0].length === 2); await w(80); ok('no question, it goes to the Bin', !$('dlgPergunta').open && sel() === 0 && /2 items moved to the Bin/.test($('toast').textContent));
+  await pede('Undo', () => $('toast').querySelector('button').click(), 'voltarDoLixo', (a) => a[0].join() === 'c1:5,c1:6'); ok('and says so', $('toast').textContent === 'Put back.');
   clica(peca('Trip'), { metaKey: true });
   await pede('Move', async () => { $('selMover').click(); await w(120); ok('not into itself or where it is', [...$('destinos').children].map((b) => b.textContent).join() === 'Music,Work,New folder'); $('destinos').children[1].click(); }, 'moverItens', (a) => a[0][0] === '/Camera/Trip' && a[1] === '/Work');
   // menus
   dir(peca('IMG_5.jpg')); ok('file menu: ' + menu(), menu() === 'eye download finder select selectall rename move copy copy trash');
   await pede('menu Download', () => item('download'), 'baixarItens', (a) => a[0][0] === '/Camera/IMG_5.jpg');
   dir(peca('IMG_5.jpg')); await pede('menu Rename', async () => { item('rename'); await w(80); ok('the ending is kept apart', $('pergEntrada').value === 'IMG_5'); $('pergEntrada').value = 'Beach'; await responde(true); }, 'renomearItem', (a) => a[0] === '/Camera/IMG_5.jpg' && a[1] === 'Beach.jpg');
-  dir(peca('IMG_5.jpg')); await pede('menu Delete', async () => { item('trash'); await responde(true); }, 'apagarItens', (a) => a[0].length === 1);
+  dir(peca('IMG_5.jpg')); await pede('menu Delete', async () => { item('trash'); }, 'apagarItens', (a) => a[0].length === 1);
   dir(peca('Trip')); ok('folder menu: ' + menu(), menu() === 'eye download finder select selectall rename move copy copy trash'); await pede('menu Open folder', () => item('eye'), 'listarPasta', (a) => a[0] === '/Camera/Trip');
   $('btVoltar').click(); await w(80); if (!pecas().length) { document.querySelector('.tile').dispatchEvent(new MouseEvent('dblclick', { bubbles: true })); await w(120); }
   clica(peca('IMG_1.jpg'), { metaKey: true }); clica(peca('IMG_2.jpg'), { metaKey: true }); dir(peca('IMG_1.jpg')); ok('menu for two: ' + menu(), menu() === 'download selectall move copy copy trash' && $('menuPasta').textContent.includes('2 items')); $('menuPasta').hidePopover(); tecla('Escape');
@@ -58,7 +58,7 @@ const PASSOS = `(async () => {
   await pede('Sync inside a folder', () => $('btSincAqui').click(), 'sincronizarPastas'); await w(80); ok('sync answers and stays in the folder', visivel('telaPasta') && !$('btSincAqui').classList.contains('girando') && $('toast').textContent.length > 5);
   await pede('New folder here', async () => { item('newfolder'); await w(80); $('pergEntrada').value = 'Beach'; await responde(true); }, 'novaPastaEm', (a) => a[0] === '/Camera' && a[1] === 'Beach');
   $('btPastaMais').click(); await pede('Download this folder', () => item('download'), 'baixarItens', (a) => a[0][0] === '/Camera');
-  clica(peca('IMG_1.jpg'), { metaKey: true }); await pede('Delete key', async () => { tecla('Backspace', { metaKey: true }); await responde(true); }, 'apagarItens');
+  clica(peca('IMG_1.jpg'), { metaKey: true }); await pede('Delete key', async () => { tecla('Backspace', { metaKey: true }); }, 'apagarItens');
   // list view
   document.querySelector('[data-vista=lista]').click(); await w(); clica(peca('IMG_1.jpg').querySelector('.tique')); clica(peca('Trip')); ok('choosing in the list', sel() === 2); window.__foto = 'lista';
   tecla('Escape'); document.querySelector('[data-vista=grade]').click();
@@ -73,13 +73,13 @@ const PASSOS = `(async () => {
     clica(peca('Trip')); 'IMG_2'.split('').forEach((c) => tecla(c)); ok('typing finds a name: ' + nomes(), nomes().startsWith('IMG_2'));
     clica(peca('IMG_1.jpg')); tecla(' '); await w(60); ok('Space looks', $('visor').open); $('visor').dispatchEvent(new KeyboardEvent('keydown', { key: ' ', bubbles: true, cancelable: true })); await w(300); ok('Space again closes', !$('visor').open && so('IMG_1.jpg'));
     tecla('o', { metaKey: true }); await w(60); ok('Command-O opens', $('visor').open); $('btFecharFoto').click(); await w(80); tecla('Enter'); await w(80); ok('Return renames', $('dlgPergunta').open && $('pergEntrada').value === 'IMG_1'); $('pergNao').click(); await w(80);
-    tecla('Backspace'); await w(60); ok('Backspace alone deletes nothing', !$('dlgPergunta').open); tecla('Backspace', { metaKey: true }); await w(80); ok('Command-Delete asks', $('dlgPergunta').open); $('pergNao').click(); await w(80); tecla('Escape'); ok('Esc lets go', sel() === 0 && !visivel('barraSel'));
+    tecla('Backspace'); await w(60); ok('Backspace alone deletes nothing', !$('dlgPergunta').open); api.__limparChamadas(); tecla('Backspace', { metaKey: true }); await w(80); ok('Command-Delete moves to the Bin', api.__chamadas().some((c) => c.canal === 'apagarItens')); await w(80); tecla('Escape'); ok('Esc lets go', sel() === 0 && !visivel('barraSel'));
     $('btSelecionar').click(); clica(peca('IMG_1.jpg')); clica(peca('IMG_2.jpg')); ok('with Select, clicks add', sel() === 2); duas(peca('IMG_2.jpg')); ok('and never open', !$('visor').open); $('btSelecionar').click(); clica(peca('IMG_1.jpg').querySelector('.tique')); clica(peca('IMG_2.jpg')); ok('after a tick, clicks add', sel() === 2); tecla('Escape');
     $('btVoltar').click(); await w(100); const t = document.querySelectorAll('#pastasGrade .tile'); clica(t[0]); ok('drive page: one click selects', t[0].classList.contains('sel') && visivel('telaUnidade')); tecla('ArrowRight'); ok('arrow on the drive page', t[1].classList.contains('sel') && !t[0].classList.contains('sel')); tecla('w'); ok('typing on the drive page', document.querySelector('#pastasGrade .tile.sel').title === 'Work');
     tecla('Escape'); ok('Esc on the drive page', !document.querySelector('#pastasGrade .sel')); clica(t[0]); await pede('Command-Down opens', () => tecla('ArrowDown', { metaKey: true }), 'listarPasta', (a) => a[0] === '/Camera'); await w(120); }
   // viewer
   duas(peca('IMG_1.jpg')); await w(120); ok('viewer', $('visor').open); await pede('viewer Download', () => $('btFotoBaixar').click(), 'baixarItens', (a) => a[0][0] === '/Camera/IMG_1.jpg'); ok('message shows above the picture', $('visor').contains($('toast')));
-  await pede('viewer Delete', async () => { $('btFotoApagar').click(); await responde(true); }, 'apagarItens'); ok('viewer waits with dots', !!$('palco').querySelector('.dots')); $('btFecharFoto').click(); await w(300); ok('message returns', !$('visor').contains($('toast')));
+  await pede('viewer Delete', async () => { $('btFotoApagar').click(); }, 'apagarItens'); ok('viewer waits with dots', !!$('palco').querySelector('.dots')); $('btFecharFoto').click(); await w(300); ok('message returns', !$('visor').contains($('toast')));
   // waiting
   api.__setResposta('baixarItens', () => new Promise((r) => setTimeout(() => r({ ok: true, data: { novos: 1 } }), 700)));
   clica(peca('IMG_1.jpg')); $('selBaixar').click(); await w(300); ok('a slow button shows dots', !!$('selBaixar').querySelector('.dots i') && $('selBaixar').disabled); await w(700); ok('then its name again', !$('selBaixar').querySelector('.dots'));

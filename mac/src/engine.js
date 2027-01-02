@@ -18,6 +18,7 @@ const { Pastas } = require('./pastas');
 const { Envios } = require('./envios');
 const { Baixas } = require('./baixas');
 const { Itens } = require('./itens');
+const { Lixeira } = require('./lixeira');
 const { Miniaturas } = require('./miniaturas');
 const cifra = require('./cifra');
 
@@ -58,7 +59,7 @@ class Engine {
     this.mounter.onUnexpectedExit = () => { this.miniaturas.parar(); this._pararFilaRclone(); this.log('The drive was unmounted unexpectedly.'); this._emit(); };
     this.baixas = new Baixas({ index: () => this.index, ler: (n, a, b) => this._lerArquivo(n, a, b), log: this.log, mudou: () => this._emit() });
     this.itens = new Itens({
-      index: () => this.index, server: () => this.server, pastas: () => this.pastas, mudou: () => this._emit(), novaPasta: (p) => this.envios._pasta(p), encaminhar: (de, ids, para) => this.tg.encaminhar(de, ids, para),
+      index: () => this.index, server: () => this.server, pastas: () => this.pastas, lixeira: () => this.lixeira, mudou: () => this._emit(), novaPasta: (p) => this.envios._pasta(p), encaminhar: (de, ids, para) => this.tg.encaminhar(de, ids, para),
       enviando: () => [...(this._filaRclone || []).map((q) => '/' + q.name), ...this.envios.caminhos(), ...(this.server ? [...this.server.active.values()] : []).filter((a) => a.path && a.type === 'enviando').map((a) => a.path)],
     });
     this.envios = new Envios({
@@ -82,6 +83,7 @@ class Engine {
     this._filaTimer = null;
     this.index.onChange = () => { this._scheduleBackup(); this._emit(); };
     this.pastas = new Pastas(this);
+    this.lixeira = new Lixeira(this);
   }
 
   /** Onde ficam os caches (padrão: pasta de dados; a pessoa pode escolher outro disco em Opções). */
@@ -123,6 +125,7 @@ class Engine {
       log: this.logLines.slice(-80),
       dataDir: this.dataDir,
       sync: this._syncInfo(),
+      lixo: this.lixeira.resumo(),
       previas: this.tg && this.tg.previas ? this.tg.previas.info() : null,
       miniaturas: { ...this.miniaturas.info(), ligado: this.config.miniaturas !== false },
     };
@@ -549,6 +552,7 @@ class Engine {
     const { json, igualAoRemoto } = mesclarIndices(this._lerBase(), this.index.toJSON(), remoto.data);
     const antes = this.index.stats().files;
     this.index.fromJSON(json);
+    this.lixeira.conferir();
     this.index.saveNow();
     this._gravarBase(remoto.data);
     this.config.lastBackupMsgId = remoto.msgId;
@@ -700,6 +704,8 @@ class Engine {
         meta.pastasMigradas = true;
         this.index.changed();
       }
+      await this.lixeira.enviar().catch((e) => this.log('Bin:', e.errorMessage || e.message));
+      const lido = await this.lixeira.ler().then(() => true, (e) => { this.log('Bin:', e.errorMessage || e.message); return false; });
       await this.pastas.processarPendentes();
       await this.pastas.detectar();
       const novos = await this.pastas.importar();
@@ -708,8 +714,11 @@ class Engine {
       if (deviaReconciliar) {
         this._ultimaReconciliacao = Date.now();
         await this.pastas.verificarApagados();
+        await this.lixeira.verificar();
         await reconciliarMensagensPrincipal(this.tg, this.index, this.log, (p) => this.apagarOrfas(p));
       }
+      // never by guesswork: only when the newest notes could be read just now
+      if (lido) await this.lixeira.vencer().then(() => this.lixeira.arrumar()).catch((e) => this.log('Bin:', e.errorMessage || e.message));
       this._emit();
       return novos;
     });
@@ -763,7 +772,7 @@ class Engine {
     const pa = this.pastas;
     this.server = new DriveServer({
       index: this.index, storage: this.tg, token: this.token, log: this.log, onActivity: () => this._emit(),
-      ganchos: { chaveCifra: () => (this.config.cifrar && this.tg && this.tg.chave) || null, podeAbrirCifrado: () => !!(this.tg && this.tg.chave), canalPara: (p) => pa.canalPara(p), aoCriarPasta: (p) => pa.aoCriarPasta(p), aoMover: (a, b, c) => pa.aoMover(a, b, c), antesDeApagar: (p) => pa.antesDeApagar(p), aoListar: (arqs) => { if (this.tg) this.tg.preaquecer(arqs); this.miniaturas.priorizar(arqs); } },
+      ganchos: { chaveCifra: () => (this.config.cifrar && this.tg && this.tg.chave) || null, podeAbrirCifrado: () => !!(this.tg && this.tg.chave), canalPara: (p) => pa.canalPara(p), aoCriarPasta: (p) => pa.aoCriarPasta(p), aoMover: (a, b, c) => pa.aoMover(a, b, c), antesDeApagar: (p) => pa.antesDeApagar(p), descartar: (p) => this.lixeira.guardar(p, { finder: true }).sobras, aoListar: (arqs) => { if (this.tg) this.tg.preaquecer(arqs); this.miniaturas.priorizar(arqs); } },
     });
     await this.server.listen(0);
     this.log('Local server ready on port', this.server.port);
@@ -949,6 +958,7 @@ class Engine {
 
   async shutdown() {
     this._pararTimers();
+    this.lixeira.parar(); await comTempo(this.lixeira.enviar(), 5000).catch(() => {});
     this.envios.parar(); this.baixas.parar();
     this.miniaturas.parar();
     await this.mounter.unmount().catch(() => {});

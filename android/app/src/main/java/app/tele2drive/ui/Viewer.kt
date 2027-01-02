@@ -81,7 +81,7 @@ fun Viewer(s: Screen.View) {
                     SheetRow(R.drawable.ic_move, "Move to") { carry(desk, listOf(now), now.dir, emptyList(), true) }
                     SheetRow(R.drawable.ic_copy, "Copy to") { carry(desk, listOf(now), now.dir, emptyList(), false) }
                 } }
-                Dark(R.drawable.ic_delete, "Delete") { askDelete(desk, listOf(now)) {} }
+                Dark(R.drawable.ic_delete, "Delete") { delete(desk, listOf(now)) }
             }
             Moving(Modifier.align(Alignment.TopCenter).statusBarsPadding().padding(start = 14.dp, end = 14.dp, top = 66.dp).widthIn(max = 520.dp), uploads = false, floating = true)
         }

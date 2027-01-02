@@ -96,10 +96,10 @@ fun Primary(text: String, modifier: Modifier = Modifier, icon: Int? = null, enab
 }
 
 @Composable
-fun Secondary(text: String, modifier: Modifier = Modifier, icon: Int? = null, small: Boolean = false, onClick: () -> Unit) {
+fun Secondary(text: String, modifier: Modifier = Modifier, icon: Int? = null, small: Boolean = false, danger: Boolean = false, onClick: () -> Unit) {
     Row(modifier.press(onClick = onClick).heightIn(min = if (small) 38.dp else 50.dp).pane(Pill).padding(horizontal = if (small) 15.dp else 24.dp), Arrangement.Center, Alignment.CenterVertically) {
         if (icon != null) { Sym(icon, Modifier.size(18.dp)); Spacer(Modifier.width(7.dp)) }
-        T(text, size = if (small) 14.sp else 16.sp, weight = 500, lines = 1)
+        T(text, size = if (small) 14.sp else 16.sp, weight = 500, color = if (danger) LocalPal.current.danger else LocalPal.current.text, lines = 1)
     }
 }
 
